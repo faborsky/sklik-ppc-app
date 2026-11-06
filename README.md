@@ -411,6 +411,22 @@ Spojení existujících seznamů logikou A / NEBO / NE. Každé `--and` / `--or`
 
 > Kombinace **nevrací** `retargeting` (výpis seznamů), mají vlastní jmenný prostor. Kombinaci jen ze skupin `--not` Sklik odmítne. K vyloučení kombinace použij `retargeting-exclude --list-id <ID kombinace>`.
 
+#### E-mailová publika
+
+Seznamy zákaznických e-mailů, např. high-value zákazníci vyexportovaní z e-shopu. Seznam se založí prázdný a pak se plní adresami.
+
+| Příkaz | Klíčové přepínače |
+|--------|-------------------|
+| `retargeting-email-terms` | `--json`. Zda účet přijal podmínky e-mailového retargetingu |
+| `retargeting-emails` | `--detail` (počet uživatelů, délka členství), `--include-deleted`, `--json` |
+| `retargeting-email-create` | `--name` (unikátní, bez „drtg“), `--description`, `--json` |
+| `retargeting-email-update` | `--list-id`, `--name`, `--description`, `--status` (active/suspend), `--json` |
+| `retargeting-email-add` | `--list-id`, `--file` (adresa na řádek, u CSV první sloupec; doporučeno) nebo `--emails a@b.cz,c@d.cz`, `--json` |
+| `retargeting-email-remove-emails` | `--list-id`, `--file` (doporučeno) / `--emails`, `--confirm`, `--json` |
+| `retargeting-email-clear` | `--list-id`, `--confirm`, `--json`. Odebere všechny adresy, seznam zůstane |
+
+> Bez přijatých podmínek e-mailového retargetingu (ve webovém rozhraní Skliku) zápisy selžou, CLI to kontroluje předem. Adresy se před odesláním ořežou, převedou na malá písmena a deduplikují, posílají se po 1 000. Dokumentace API neuvádí, zda mají být hashované, ani limit na jedno volání. CLI adresy nikdy nevypisuje, jen počty (nevalidní položky, třeba hlavičku CSV, přeskočí a spočítá). **GDPR:** použití zákaznických e-mailů v reklamě musí krýt souhlas nebo oprávněný zájem v podmínkách e-shopu.
+
 ### Obrázkové bannery
 
 Statické bannery (jpg/png/gif) pro obsahovou síť. Pro HTML5 bannery použij jiný nástroj, tady jde o statické formáty.
