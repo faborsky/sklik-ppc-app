@@ -22,10 +22,24 @@ from sklik.reports import _fetch_report, STAT_COLUMNS
 
 def cmd_account(args: argparse.Namespace) -> None:
     """Show account info."""
-    data = _api_call("client.get", [], getattr(args, "user_id", None))
+    # client.get rejects a managed userId in the user struct (400 "Struct user
+    # cannot contain field 'userId'"), so it is always called for the login and
+    # --user-id picks the managed account from foreignAccounts.
+    data = _api_call("client.get", [])
     # client.get nests the account fields under a "user" struct; fall back to the
     # top level for forward/backward compatibility.
     acct = data.get("user", data)
+    user_id = getattr(args, "user_id", None)
+    if user_id:
+        match = [a for a in data.get("foreignAccounts", []) or []
+                 if str(a.get("userId")) == str(user_id)]
+        if not match:
+            print(f"ERROR: Account {user_id} is not among the accounts managed by this "
+                  "login (foreignAccounts of client.get). Check --account / --user-id.",
+                  file=sys.stderr)
+            sys.exit(1)
+        acct = match[0]
+        data = {"user": acct}
 
     if args.json:
         info = {
