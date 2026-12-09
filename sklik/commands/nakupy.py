@@ -50,6 +50,10 @@ _STAT_METRICS = frozenset({
 # call much slower, so the API lowers the page size for it.
 _SHOP_ITEM_LIMITS = {"plain": 3000, "search_info": 300, "product_detail": 50}
 
+# Auction types of Nákupy as the Sklik web UI names them (observed 2026-12-08 on one
+# account, Magule): "offer" = Vyhledávání, "detail" = Produkt - doporučené.
+_PRODUCT_TYPE_UI = {"offer": "Vyhledávání", "detail": "Produkt - doporučené"}
+
 
 def _czk(value: float | None) -> str:
     """Format a Fénix money value. Fénix sends CZK — do NOT use _format_money."""
@@ -188,7 +192,10 @@ def cmd_nakupy_campaigns(args: argparse.Namespace) -> None:
                                  ("dev ", c.get("devices"), "deviceType"),
                                  ("type", c.get("products"), "productType")):
             for r in rows or []:
-                print(f"  {label} {str(r.get(key)):10} "
+                value = str(r.get(key))
+                ui = _PRODUCT_TYPE_UI.get(value) if key == "productType" else None
+                shown = f"{value} (UI: {ui})" if ui else value
+                print(f"  {label} {shown:10} "
                       f"{_modifier(r.get('maxCpcMultiplier'))}")
     print("\nModifiers are signed percentages (0 = no change), the same "
           "convention as campaign-update --device-bids; a placement with no "

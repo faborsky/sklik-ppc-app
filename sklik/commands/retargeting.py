@@ -114,10 +114,34 @@ def cmd_retargeting_remove(args: argparse.Namespace) -> None:
         print("ERROR: Requires --confirm flag.", file=sys.stderr)
         sys.exit(1)
 
-    _api_call("retargeting.lists.remove", [[args.list_id]], getattr(args, "user_id", None))
+    uid = getattr(args, "user_id", None)
+    renamed_to = None
+    if getattr(args, "rename_first", False):
+        # A removed list keeps its name reserved (406 retargeting_list_name_unique on a
+        # later create with the same name), so free it before removing.
+        got = _api_call("retargeting.lists.get", [[args.list_id]], uid)
+        lst = (got.get("lists") or [{}])[0]
+        name = (lst.get("attributes") or {}).get("name") or lst.get("name")
+        if not name:
+            print(f"ERROR: Cannot read the name of retargeting list {args.list_id}; "
+                  "nothing was renamed or removed.", file=sys.stderr)
+            sys.exit(1)
+        if not name.startswith("ZRUŠENO "):
+            renamed_to = f"ZRUŠENO {name}"
+            _api_call("retargeting.lists.update", [[{
+                "listId": args.list_id,
+                "attributes": {"name": renamed_to},
+            }]], uid)
+
+    _api_call("retargeting.lists.remove", [[args.list_id]], uid)
     if args.json:
-        _output_json({"removed": True, "listId": args.list_id})
+        out = {"removed": True, "listId": args.list_id}
+        if renamed_to:
+            out["renamedTo"] = renamed_to
+        _output_json(out)
     else:
+        if renamed_to:
+            print(f"Retargeting list {args.list_id} renamed to '{renamed_to}'.")
         print(f"Retargeting list {args.list_id} removed.")
 
 
