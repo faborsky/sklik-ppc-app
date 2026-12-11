@@ -170,15 +170,20 @@ def cmd_budget_check(args: argparse.Namespace) -> None:
 
     report = _fetch_report(
         "campaigns", {}, date_from, date_to,
-        ["id", "name", "totalMoney", "exhaustedBudgetShare", "missImpressions"],
+        ["id", "name", "totalMoney", "exhaustedBudgetShare", "missImpressions",
+         "conversions", "conversionValue"],
         granularity="daily", user_id=uid)
     spend: dict = {}
     api_flag: dict = {}
+    results: dict = {}  # campaign id -> [conversions, conversionValue CZK]
     for r in report:
         per_day = spend.setdefault(r.get("id"), {})
+        res = results.setdefault(r.get("id"), [0, 0.0])
         for s in r.get("stats") or []:
             k = _day_key(s)
             per_day[k] = per_day.get(k, 0) + (s.get("totalMoney") or 0) / 100
+            res[0] += s.get("conversions") or 0
+            res[1] += s.get("conversionValue") or 0  # already CZK, unlike totalMoney
             api_flag[r.get("id")] = max(api_flag.get(r.get("id"), 0),
                                         s.get("exhaustedBudgetShare") or 0,
                                         s.get("missImpressions") or 0)
@@ -196,6 +201,13 @@ def cmd_budget_check(args: argparse.Namespace) -> None:
         pct = [round(x / g["dayBudget"] * 100) for x in daily]
         at_cap = sum(1 for p in pct if p >= args.threshold)
         shared = len(g["campaigns"]) > 1
+        cost = round(sum(daily), 2)
+        conv = sum(results.get(c["id"], [0, 0])[0] for c in g["campaigns"])
+        value = round(sum(results.get(c["id"], [0, 0])[1] for c in g["campaigns"]), 2)
+        spend_days = [d for d, x in zip(days, daily) if x > 0]
+        # A budget that only started spending inside the window has too few
+        # days behind it to justify a budget raise (no budget history in the API).
+        new_in_window = bool(spend_days) and daily[0] == 0 and len(spend_days) < args.min_history
         rows.append({
             "scope": "shared" if shared else "campaign",
             "id": None if shared else active[0]["id"],
@@ -212,6 +224,13 @@ def cmd_budget_check(args: argparse.Namespace) -> None:
             "dailyPct": dict(zip(days, pct)),
             "budgetChangedSuspected": any(p > 130 for p in pct),
             "apiFlagMax": max((api_flag.get(c["id"], 0) for c in g["campaigns"]), default=0),
+            "cost_czk": cost,
+            "conversions": conv,
+            "conversionValue_czk": value,
+            "pno": round(cost / value, 4) if value else None,
+            "daysWithSpend": len(spend_days),
+            "firstSpendDay": spend_days[0] if spend_days else None,
+            "newInWindow": new_in_window,
         })
     rows.sort(key=lambda r: (-r["daysAtCap"], -r["maxPct"]))
     shown = rows if args.all else [r for r in rows if r["limited"]]
@@ -243,6 +262,14 @@ def cmd_budget_check(args: argparse.Namespace) -> None:
         if r["budgetChangedSuspected"]:
             print("  pozor: dny nad 130 % — rozpočet se v okně nejspíš změnil "
                   "(API nezná jeho historii), ověř v UI")
+        pno = f"{r['pno'] * 100:.1f} %" if r["pno"] is not None else "—"
+        print(f"  za okno: {r['cost_czk']:.0f} Kč · {r['conversions']} konv. · "
+              f"hodnota {r['conversionValue_czk']:.0f} Kč · PNO {pno}")
+        if r["newInWindow"]:
+            print(f"  nová: utrácí teprve {r['daysWithSpend']} dní (od {r['firstSpendDay']}) "
+                  "— na zvýšení rozpočtu je brzy")
+        elif r["limited"] and r["conversions"] == 0:
+            print("  pozor: na stropu, ale bez konverzí — zvýšení rozpočtu se nevyplatí")
         if r["limited"] and r["apiFlagMax"] == 0:
             print("  API pole exhaustedBudgetShare/missImpressions hlásí 0 — u této kampaně nespolehlivé")
     print(f"\nZkontrolováno {len(rows)} aktivních rozpočtů, omezeno {limited_count}."

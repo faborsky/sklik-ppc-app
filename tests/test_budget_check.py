@@ -21,7 +21,7 @@ def _days(n: int) -> list[str]:
 
 class TestBudgetCheck(unittest.TestCase):
     def _run(self, campaigns, report, **kw):
-        args = ns(days=7, threshold=90, min_days=2, include_today=False, all=False)
+        args = ns(days=7, threshold=90, min_days=2, include_today=False, all=False, min_history=3)
         for k, v in kw.items():
             setattr(args, k, v)
         with mock.patch.object(budgets, "_fetch_all", return_value=campaigns), \
@@ -60,6 +60,29 @@ class TestBudgetCheck(unittest.TestCase):
         res = self._run(camps, [], all=True)
         self.assertEqual(res["checkedCount"], 0)
         self.assertEqual(res["skippedNoDayBudget"], 1)
+
+    def test_results_and_pno_per_budget(self):
+        d = _days(7)
+        camps = [{"id": 1, "name": "A", "status": "active", "budget": {"id": 10, "dayBudget": 10000}}]
+        report = [{"id": 1, "stats": [{"date": int(x), "totalMoney": 10000, "conversions": 1,
+                                       "conversionValue": 500} for x in d]}]
+        row = self._run(camps, report)["campaigns"][0]
+        self.assertEqual(row["cost_czk"], 700)
+        self.assertEqual(row["conversions"], 7)
+        self.assertEqual(row["conversionValue_czk"], 3500)
+        self.assertAlmostEqual(row["pno"], 0.2)
+        self.assertFalse(row["newInWindow"])
+        self.assertEqual(row["daysWithSpend"], 7)
+
+    def test_campaign_started_inside_window_is_marked_new(self):
+        d = _days(7)
+        camps = [{"id": 1, "name": "A", "status": "active", "budget": {"id": 10, "dayBudget": 10000}}]
+        report = [{"id": 1, "stats": [{"date": int(x), "totalMoney": 10000} for x in d[-2:]]}]
+        row = self._run(camps, report)["campaigns"][0]
+        self.assertTrue(row["limited"])
+        self.assertTrue(row["newInWindow"])
+        self.assertEqual(row["firstSpendDay"], datetime.strptime(d[-2], "%Y%m%d").strftime("%Y-%m-%d"))
+        self.assertIsNone(row["pno"])
 
 
 if __name__ == "__main__":

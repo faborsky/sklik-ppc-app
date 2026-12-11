@@ -7,6 +7,7 @@ Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vycház
 Přispěl grunapavel-dev.
 
 - **NOVÉ: `budget-check`** najde kampaně omezené denním rozpočtem z výdeje proti rozpočtu: výdej ≥ `--threshold` % rozpočtu (výchozí 90) aspoň `--min-days` dní (2) z posledních `--days` (7, okno končí včerejškem). Webový Sklik ukazuje štítek „Nízký rozpočet“, API ho nevrací a `exhaustedBudgetShare` / `missImpressions` můžou u kampaní na stropu hlásit 0 (ověřeno živě). Kampaně se sdíleným rozpočtem se sčítají. Den nad 130 % rozpočtu značí, že se rozpočet v okně měnil (API nezná jeho historii).
+- U každého rozpočtu vypíše i výsledky za okno (`cost_czk`, `conversions`, `conversionValue_czk`, `pno` jako zlomek 0-1) a pozná kampaň, která začala utrácet až v okně (`newInWindow`, `daysWithSpend`, `firstSpendDay`; hranice `--min-history`, výchozí 3 dny). Kampaň na stropu po dvou dnech nebo bez konverzí tak není důvod zvyšovat rozpočet.
 
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 

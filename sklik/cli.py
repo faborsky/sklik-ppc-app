@@ -1056,6 +1056,9 @@ def main() -> None:
                    help="Count today too (partial day, usually under-spent)")
     p.add_argument("--all", action="store_true",
                    help="List every active budget, not only the limited ones")
+    p.add_argument("--min-history", type=int, default=3,
+                   help="A budget that started spending inside the window with fewer days "
+                        "of spend than this is marked newInWindow (default 3)")
     p.add_argument("--json", **json_kwargs)
 
     p = subparsers.add_parser("budget-remove", help="Remove shared budget")
