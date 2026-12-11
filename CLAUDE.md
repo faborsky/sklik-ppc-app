@@ -42,12 +42,12 @@ CLI accepts/displays **CZK**; the API uses haléře (100 = 1 Kč). Conversion is
 
 **`fenix-*` commands**: flags take CZK like everywhere else (`--day-budget`, `--cpc`, `--cpm`) and the human output prints Kč, but **`--json` is the raw API payload — `budget.dayBudget`, `exhaustedDayBudget`, `cpc`, `cpm` are haléře there**, unlike `campaigns --json` / `groups --json`, which convert to CZK. `fenix-credit` is plain CZK (`credit`, `creditWithVat`); its `agencyLimit` has no unit in the spec and is passed through unlabelled. Verified against a live account on 2026-10-02: `budget.dayBudget` and `cpc` are haléře, `credit` is CZK; `exhaustedDayBudget`, `cpm` and `agencyLimit` are still the spec's word only.
 
-## Commands (124, grouped)
+## Commands (125, grouped)
 
 **Full flag reference + examples: [README.md](README.md).** Index:
 
 - **Overview:** `account`, `api-limits`, `pulse` (warns when the window's stats aren't complete yet), `credit`, `regions`, `autotagging`, `autotagging-update`
-- **Campaigns:** `campaigns`, `campaign-create/update/remove/restore/stats/targeting` — targeting: `--regions` (replaces the whole set; **cannot be cleared via the API**), `--device-bids` (whole percents only), `--schedule-json` (7×24 array, `null` clears), `--ad-selection {weighted,random,cpa,cos}`, `--start-date` / `--end-date` (`YYYY-MM-DD`; `none` clears on update)
+- **Campaigns:** `campaigns`, `campaign-create/update/remove/restore/stats/targeting` — targeting: `--regions` (replaces the whole set; **cannot be cleared via the API**), `--device-bids` (whole percents only), `--schedule-json` (7×24 array, `null` clears), `--ad-selection {weighted,random,cpa,cos}`, `--start-date` / `--end-date` (`YYYY-MM-DD`; `none` clears on update). **`change-check --change-date D`** = every campaign (incl. Nákupy) before vs after a bid/budget change, per day, with PNO as a **fraction** recomputed from cost and value, and the safeguard streak (`--pno-limit` %, `--streak-days`)
 - **Groups:** `groups`, `group-create/update/remove/restore/stats` — `--max-daily-impression` = frequency cap (the campaign-level cap is invisible to DRAK — read it with `fenix-campaigns`, write it with `fenix-campaign-update --capping-*`; the group cap wins where both are set); `group-stats` is the only entity returning `winRate`
 - **Keywords:** `keywords`, `keyword-create`, `keyword-create-batch`, `keyword-update/remove/restore/stats`, **`keyword-set`** (declarative upsert; `--remove-others` = full sync)
 - **Ads:** `ads`, `ad-create`, `combined-create`, `ad-update` (status only), **`ad-replace`** (safe atomic text change), `ad-remove`, `ad-restore`, `ad-stats`
