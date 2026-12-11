@@ -74,6 +74,7 @@ CLI accepts/displays **CZK**; the API uses haléře (100 = 1 Kč). Conversion is
 - Default stats window = last 30 days; `--granularity {total,daily,weekly,monthly,quarterly,yearly}` splits it by period.
 - **Stat columns differ per report entity** — request them via `stat_columns(entity)` from `sklik/reports.py`, never a shared list; an unsupported column fails the whole `readReport` with 400.
 - Report ratios (`ctr`, `winRate`, `exhaustedBudgetShare`) are fractions 0–1 in `--json`; only the human output renders them as %.
+- **`pno` is NOT one of them, and its unit differs per command.** DRAK `*-stats --json` (`campaign-stats`, `group-stats`, …) pass the API's own `pno` through untouched, and that column is a **percentage** (`7.44` = 7.4 %, i.e. `totalMoney/100 ÷ conversionValue × 100`; re-verified live 2026-12-11). `nakupy-stats` computes `pno` itself as a **fraction** (`0.199` = 19.9 %). Never compare the two raw; when you need one scale, recompute PNO from `totalMoney` and `conversionValue`.
 
 ## ⚠️ Critical for automation (read before scripting writes)
 

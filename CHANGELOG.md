@@ -2,6 +2,12 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
+## [Nevydáno] — dokumentace: jednotka `pno`
+
+Přispěl grunapavel-dev.
+
+- **DOKUMENTACE:** `pno` v `*-stats --json` (sloupec DRAK API) je v procentech (`7.44` = 7,4 %), kdežto `nakupy-stats` ho počítá jako zlomek 0-1 (`0.199` = 19,9 %). Upřesněno v CLAUDE.md a docs/api-notes.md, aby skripty nesrovnávaly obě čísla napřímo. Hodnoty se nemění (změna by rozbila stávající skripty).
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).
