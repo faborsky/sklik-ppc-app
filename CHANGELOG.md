@@ -2,6 +2,12 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
+## [Nevydáno] — `change-check`: výsledky před a po změně a pojistka PNO
+
+Přispěl grunapavel-dev.
+
+- **NOVÉ: `change-check --change-date D`** porovná kampaně (včetně Nákupů) a celý účet před změnou nabídek nebo rozpočtů (`--before-days`, výchozí 7) a po ní (do `--date-to`, výchozí včera). Čísla jsou za den, aby šla srovnat různě dlouhá okna. PNO počítá z `totalMoney` a `conversionValue` a v `--json` ho vrací jako zlomek 0-1 (sloupec `pno` z API je v procentech). Hlásí pojistku: kolik posledních dní po sobě je PNO nad `--pno-limit` (25 %), a při `--streak-days` (3) ji označí. Den s útratou bez hodnoty konverzí se počítá jako nad limitem.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).

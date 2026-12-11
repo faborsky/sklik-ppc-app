@@ -427,3 +427,153 @@ def cmd_campaign_restore(args: argparse.Namespace) -> None:
         _output_json({"restored": True, "campaignId": args.campaign_id})
     else:
         print(f"Campaign {args.campaign_id} restored.")
+
+
+# ---------------------------------------------------------------------------
+# change-check: before/after a change (bid or budget boost) + PNO safeguard
+# ---------------------------------------------------------------------------
+
+def _window_summary(per_day: dict, days: list[str]) -> dict:
+    """Sum daily rows (cost CZK, conversions, value CZK) over `days`."""
+    cost = sum(per_day.get(d, (0, 0, 0))[0] for d in days)
+    conv = sum(per_day.get(d, (0, 0, 0))[1] for d in days)
+    value = sum(per_day.get(d, (0, 0, 0))[2] for d in days)
+    n = len(days) or 1
+    return {
+        "days": len(days),
+        "cost_czk": round(cost, 2),
+        "costPerDay_czk": round(cost / n, 2),
+        "conversions": conv,
+        "conversionValue_czk": round(value, 2),
+        "pno": round(cost / value, 4) if value else None,
+    }
+
+
+def _over_limit_streak(per_day: dict, days: list[str], limit: float) -> int:
+    """Consecutive days at the END of `days` whose PNO is above `limit` (fraction).
+
+    A day with spend and no conversion value counts as over the limit; a day
+    without spend breaks the streak (nothing was bought, nothing to judge).
+    """
+    streak = 0
+    for d in reversed(days):
+        cost, _conv, value = per_day.get(d, (0, 0, 0))
+        if cost <= 0:
+            break
+        if value and cost / value <= limit:
+            break
+        streak += 1
+    return streak
+
+
+def cmd_change_check(args: argparse.Namespace) -> None:
+    """Compare campaigns before vs after a change and flag the PNO safeguard.
+
+    Built for "we raised bids/budgets on day X — did it pay off, and has the
+    agreed safeguard (PNO above N % for M days in a row) fired?". The before
+    window is the `--before-days` days ending the day before `--change-date`;
+    the after window runs from `--change-date` to `--date-to` (default
+    yesterday — today is incomplete and recent conversions are still arriving).
+    Figures are per day so windows of different length compare fairly. PNO is
+    computed from totalMoney and conversionValue and reported as a FRACTION
+    (0.25 = 25 %), unlike the API's own `pno` column (a percentage).
+    """
+    try:
+        change = datetime.strptime(args.change_date, "%Y-%m-%d")
+        end = (datetime.strptime(args.date_to, "%Y-%m-%d") if args.date_to
+               else datetime.now() - timedelta(days=1))
+    except ValueError:
+        _fail_msg("--change-date / --date-to must be YYYY-MM-DD.")
+    if end < change:
+        _fail_msg("--date-to is before --change-date: the after window would be empty.")
+    if args.before_days < 1:
+        _fail_msg("--before-days must be >= 1.")
+    if not 0 < args.pno_limit < 1000:
+        _fail_msg("--pno-limit is a percentage (e.g. 25).")
+
+    before_start = change - timedelta(days=args.before_days)
+    span = lambda a, b: [(a + timedelta(days=i)).strftime("%Y%m%d")
+                         for i in range((b - a).days + 1)]
+    before_days = span(before_start, change - timedelta(days=1))
+    after_days = span(change, end)
+    limit = args.pno_limit / 100
+
+    restriction: dict = {}
+    if args.campaign_id:
+        restriction["ids"] = args.campaign_id
+    report = _fetch_report(
+        "campaigns", restriction, before_start.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d"),
+        ["id", "name", "totalMoney", "conversions", "conversionValue"],
+        granularity="daily", user_id=getattr(args, "user_id", None))
+
+    wanted = set(args.campaign_id or [])
+    rows = []
+    account: dict = {}
+    for r in report:
+        if wanted and r.get("id") not in wanted:
+            continue  # the API ignores some restrictions; filter locally
+        per_day: dict = {}
+        for s in r.get("stats") or []:
+            d = str(s.get("date") or "")[:8]
+            c, k, v = per_day.get(d, (0, 0, 0))
+            per_day[d] = (c + (s.get("totalMoney") or 0) / 100,
+                          k + (s.get("conversions") or 0),
+                          v + (s.get("conversionValue") or 0))  # value is CZK already
+        for d, (c, k, v) in per_day.items():
+            a = account.get(d, (0, 0, 0))
+            account[d] = (a[0] + c, a[1] + k, a[2] + v)
+        before = _window_summary(per_day, before_days)
+        after = _window_summary(per_day, after_days)
+        if before["cost_czk"] == 0 and after["cost_czk"] == 0:
+            continue
+        streak = _over_limit_streak(per_day, after_days, limit)
+        rows.append({
+            "id": r.get("id"),
+            "name": r.get("name"),
+            "before": before,
+            "after": after,
+            "costPerDayChangePct": (round((after["costPerDay_czk"] / before["costPerDay_czk"] - 1) * 100)
+                                    if before["costPerDay_czk"] else None),
+            "overLimitStreak": streak,
+            "safeguardTriggered": streak >= args.streak_days,
+        })
+    rows.sort(key=lambda x: -x["after"]["cost_czk"])
+    acc_streak = _over_limit_streak(account, after_days, limit)
+    fmt = lambda d: f"{d[:4]}-{d[4:6]}-{d[6:]}"
+    result = {
+        "changeDate": change.strftime("%Y-%m-%d"),
+        "before": {"from": fmt(before_days[0]), "to": fmt(before_days[-1])},
+        "after": {"from": fmt(after_days[0]), "to": fmt(after_days[-1])},
+        "pnoLimit": limit,
+        "streakDays": args.streak_days,
+        "account": {
+            "before": _window_summary(account, before_days),
+            "after": _window_summary(account, after_days),
+            "overLimitStreak": acc_streak,
+            "safeguardTriggered": acc_streak >= args.streak_days,
+        },
+        "campaigns": rows,
+    }
+    if args.json:
+        _output_json(result)
+        return
+
+    def line(w: dict) -> str:
+        pno = f"{w['pno'] * 100:.1f} %" if w["pno"] is not None else "—"
+        return (f"{w['costPerDay_czk']:7.0f} Kč/den  {w['conversions']:>3} konv.  "
+                f"hodnota {w['conversionValue_czk']:8.0f} Kč  PNO {pno}")
+
+    print(f"Změna od {result['changeDate']}: před {result['before']['from']} → "
+          f"{result['before']['to']} ({len(before_days)} d), po {result['after']['from']} → "
+          f"{result['after']['to']} ({len(after_days)} d). Pojistka: PNO nad "
+          f"{args.pno_limit:g} % {args.streak_days} dny po sobě.")
+    if len(after_days) < 3:
+        print("Pozor: okno po změně má méně než 3 dny a konverze se ještě dopisují.")
+    groups = [("CELÝ ÚČET", result["account"])] + [(f"{x['name']} (id {x['id']})", x) for x in rows]
+    for title, x in groups:
+        flag = "  ← POJISTKA" if x["safeguardTriggered"] else ""
+        print(f"\n{title}{flag}")
+        print(f"  před: {line(x['before'])}")
+        print(f"  po:   {line(x['after'])}")
+        if x["overLimitStreak"]:
+            print(f"  nad limitem posledních {x['overLimitStreak']} d po sobě")

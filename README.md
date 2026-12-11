@@ -204,6 +204,7 @@ Souhrn celého účtu **jedním voláním**, místo řetězení `account` + `cam
 | `campaign-remove` | `--campaign-id`, `--confirm`, `--json` |
 | `campaign-stats` | `--campaign-id`, `--date-from`, `--date-to`, `--granularity {total,daily,weekly,monthly,quarterly,yearly}`, `--json` |
 | `campaign-targeting` | `--campaign-id`, `--json`. Přehled geo / zařízení / rozvrhu |
+| `change-check` | `--change-date` (povinné, první den se změnou), `--before-days` (7), `--date-to` (výchozí včera), `--campaign-id` (opakovatelné), `--pno-limit` (25 %), `--streak-days` (3), `--json`. Porovná kampaně (i Nákupy) a celý účet **před a po změně** nabídek nebo rozpočtů, po dnech, s PNO spočítaným z nákladů a hodnoty (v `--json` jako zlomek 0-1). Hlásí pojistku: kolik posledních dní po sobě je PNO nad limitem (den s útratou bez hodnoty se počítá jako nad limitem) |
 | `campaign-restore` | `--campaign-id`, `--json`. Obnoví smazanou kampaň (undelete) |
 
 **Cílení** (`campaign-create` / `campaign-update`):

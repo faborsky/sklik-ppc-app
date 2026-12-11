@@ -13,7 +13,7 @@ from sklik.commands.account import (
 )
 from sklik.commands.campaigns import (
     cmd_campaigns, cmd_campaign_create, cmd_campaign_update,
-    cmd_campaign_remove, cmd_campaign_stats, cmd_campaign_targeting,
+    cmd_campaign_remove, cmd_campaign_stats, cmd_campaign_targeting, cmd_change_check,
     cmd_campaign_restore,
 )
 from sklik.commands.groups import (
@@ -320,6 +320,23 @@ def main() -> None:
     p.add_argument("--date-to", help="End date YYYY-MM-DD")
     p.add_argument("--granularity", choices=STAT_GRANULARITIES, default="total",
                    help="Split stats by period (default: total)")
+    p.add_argument("--json", **json_kwargs)
+
+    # --- change-check ---
+    p = subparsers.add_parser(
+        "change-check",
+        help="Campaigns before vs after a change (bid/budget boost) + PNO safeguard streak")
+    p.add_argument("--change-date", required=True,
+                   help="First day the change was in effect (YYYY-MM-DD)")
+    p.add_argument("--before-days", type=int, default=7,
+                   help="Days before the change to compare against (default 7)")
+    p.add_argument("--date-to", help="Last day of the after window (default yesterday)")
+    p.add_argument("--campaign-id", type=int, action="append",
+                   help="Limit to a campaign (repeatable; all if omitted)")
+    p.add_argument("--pno-limit", type=float, default=25,
+                   help="Safeguard PNO limit in percent (default 25)")
+    p.add_argument("--streak-days", type=int, default=3,
+                   help="Days in a row above the limit that trigger the safeguard (default 3)")
     p.add_argument("--json", **json_kwargs)
 
     # --- campaign-restore ---
@@ -1326,6 +1343,7 @@ def main() -> None:
         "campaign-update": cmd_campaign_update,
         "campaign-remove": cmd_campaign_remove,
         "campaign-stats": cmd_campaign_stats,
+        "change-check": cmd_change_check,
         "campaign-targeting": cmd_campaign_targeting,
         "groups": cmd_groups,
         "group-create": cmd_group_create,
