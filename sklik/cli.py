@@ -46,7 +46,7 @@ from sklik.commands.sem import (
     cmd_sem_conversion_update, cmd_sem_conversion_remove,
 )
 from sklik.commands.retargeting import (
-    cmd_retargeting, cmd_retargeting_create, cmd_retargeting_update, cmd_retargeting_remove,
+    cmd_lookalikes, cmd_retargeting, cmd_retargeting_create, cmd_retargeting_update, cmd_retargeting_remove,
     cmd_retargeting_attach, cmd_retargeting_detach, cmd_retargeting_attached,
     cmd_retargeting_exclude, cmd_retargeting_exclude_remove, cmd_retargeting_excluded,
 )
@@ -142,7 +142,7 @@ _GROUPS: list[tuple[str, tuple[str, ...]]] = [
     ("Sitelinky", ("sitelink",)),
     ("Popisky", ("callout",)),
     ("Konverze", ("conversion",)),
-    ("Retargeting", ("retargeting",)),
+    ("Retargeting", ("retargeting", "lookalike")),
     ("Bannery (display)", ("banner",)),
     ("Umístění (display)", ("placement",)),
     ("Cílení obsahovky", ("targeting",)),
@@ -737,6 +737,12 @@ def main() -> None:
 
     # --- retargeting ---
     p = subparsers.add_parser("retargeting", help="List retargeting (audience) lists")
+    p.add_argument("--json", **json_kwargs)
+
+    # --- lookalikes ---
+    p = subparsers.add_parser(
+        "lookalikes", help="List lookalike audiences (size, accuracy, source list)")
+    p.add_argument("--include-deleted", action="store_true", help="Also list deleted lookalikes")
     p.add_argument("--json", **json_kwargs)
 
     # --- retargeting-create ---
@@ -1366,6 +1372,7 @@ def main() -> None:
         "sem-conversion-update": cmd_sem_conversion_update,
         "sem-conversion-remove": cmd_sem_conversion_remove,
         "retargeting": cmd_retargeting,
+        "lookalikes": cmd_lookalikes,
         "retargeting-create": cmd_retargeting_create,
         "retargeting-update": cmd_retargeting_update,
         "retargeting-remove": cmd_retargeting_remove,
