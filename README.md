@@ -361,6 +361,7 @@ Konverze = pojmenovaná definice cílové akce (nákup, registrace…) a její h
 | Příkaz | Klíčové přepínače |
 |--------|-------------------|
 | `retargeting` | `--json` |
+| `lookalikes` | `--include-deleted`, `--json` — lookalike publika s počtem lidí, přesností a zdrojovým publikem (`retargeting` je nevypíše). `users` 0 = model ještě neběžel: lookalike i zdrojové publikum musí být připojené k aktivní sestavě |
 | `retargeting-create` | `--name`, `--membership` (dny), `--description`, `--use-historic`, `--take-all-users`, `--conditions-json` (tvar: `[{"conditions":[{"type":"contains","value":"/dekujeme"}]}]`), `--json` |
 | `retargeting-update` | `--list-id`, `--name`, `--membership`, `--description`, `--json` |
 | `retargeting-remove` | `--list-id`, `--confirm`, `--json` |

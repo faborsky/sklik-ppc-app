@@ -289,6 +289,16 @@ def cmd_ad_remove(args: argparse.Namespace) -> None:
         print(f"Ad {args.ad_id} removed.")
 
 
+def _ad_stats_label(row: dict) -> str:
+    """Human label for an ad-stats row. Banners, combined and HTML5 ads have no
+    headlines in the report (the API returns them as null), so fall back to the
+    ad type instead of printing "None | None"."""
+    heads = [h for h in (row.get("headline1"), row.get("headline2")) if h]
+    if heads:
+        return " | ".join(heads)
+    return f"[{row.get('adType') or 'ad'}]"
+
+
 def cmd_ad_stats(args: argparse.Namespace) -> None:
     """Show ad statistics."""
     date_from = args.date_from or (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
@@ -318,7 +328,7 @@ def cmd_ad_stats(args: argparse.Namespace) -> None:
             return
         print(f"Ad stats ({date_from} — {date_to}):\n")
         for r in report:
-            print(f"  {r.get('headline1', '')} | {r.get('headline2', '')} (ID: {r.get('id')})")
+            print(f"  {_ad_stats_label(r)} (ID: {r.get('id')})")
             for s in r.get("stats", []):
                 print(f"    {_format_stat_date(s, gran)}"
                       f"Clicks: {s.get('clicks', 0)}  Impr: {s.get('impressions', 0)}  "

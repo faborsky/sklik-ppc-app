@@ -24,6 +24,56 @@ from sklik.reports import _fetch_report, STAT_COLUMNS
 # Note: list objects use `listId` (not `id`); the create payload nests the
 # editable fields under `attributes`.
 
+def cmd_lookalikes(args: argparse.Namespace) -> None:
+    """List lookalike audiences with their size, accuracy and source list.
+
+    Lookalikes are not returned by `retargeting.lists.list` / `.get` (both come
+    back empty for a lookalike ID), only by `retargeting.lookalikes.list` /
+    `.get`. `users` = 0 usually means the model has not run: it needs the
+    lookalike and its source list attached to an active ad group.
+    """
+    uid = getattr(args, "user_id", None)
+    data = _api_call("retargeting.lookalikes.list", [], uid)
+    rows = data.get("lookalikes", []) or []
+    if not getattr(args, "include_deleted", False):
+        rows = [r for r in rows if not r.get("deleted")]
+    details: dict = {}
+    ids = [r.get("lookalikeId") for r in rows if r.get("lookalikeId") is not None]
+    for i in range(0, len(ids), 100):
+        got = _api_call("retargeting.lookalikes.get", [ids[i:i + 100]], uid)
+        for d in got.get("lookalikes", []) or []:
+            details[d.get("lookalikeId")] = d.get("attributes") or {}
+    out = []
+    for r in rows:
+        a = details.get(r.get("lookalikeId"), {})
+        out.append({
+            "lookalikeId": r.get("lookalikeId"),
+            "name": r.get("name"),
+            "status": r.get("status"),
+            "deleted": r.get("deleted"),
+            "users": a.get("users"),
+            "accuracy": a.get("accuracy"),
+            "sourceListIds": [s.get("id") for s in a.get("sourceRetargetingList") or []],
+            "createDate": a.get("createDate"),
+        })
+    if args.json:
+        _output_json(out)
+        return
+    if not out:
+        print("No lookalike audiences found.")
+        return
+    print(f"{'ID':<12} {'Name':<40} {'Status':<8} {'Accuracy':<9} {'Users':>9}  Source list(s)")
+    print("-" * 100)
+    for r in out:
+        users = r["users"] if r["users"] is not None else "?"
+        src = ", ".join(str(x) for x in r["sourceListIds"]) or "?"
+        print(f"{r['lookalikeId'] or '':<12} {(r['name'] or '')[:39]:<40} {r['status'] or '':<8} "
+              f"{r['accuracy'] or '':<9} {users:>9}  {src}")
+    if any(r["users"] == 0 for r in out):
+        print("\nUsers 0 = model has not run yet: attach the lookalike AND its source list "
+              "to an active ad group.")
+
+
 def cmd_retargeting(args: argparse.Namespace) -> None:
     """List retargeting (audience) lists."""
     # retargeting.lists.list takes only the user struct.
