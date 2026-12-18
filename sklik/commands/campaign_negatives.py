@@ -81,6 +81,9 @@ def _items(args: argparse.Namespace) -> list[dict]:
         if i.get("matchType") not in _TO_FENIX:
             _fail_msg(f"Bad or missing match type for '{i.get('name')}': use negativeBroad, "
                       f"negativePhrase or negativeExact.")
+        # One spelling inside the CLI: Fénix's `negative` becomes `negativeBroad`, the
+        # name _list() gives existing items — otherwise dedupe and remove miss them.
+        i["matchType"] = _FROM_FENIX[_TO_FENIX[i["matchType"]]]
     return items
 
 

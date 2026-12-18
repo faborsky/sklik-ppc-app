@@ -83,5 +83,31 @@ class TestCampaignNegativeNetwork(unittest.TestCase):
         self.assertFalse([c for c in call.call_args_list if c.args[0] == "POST"])
 
 
+class TestFenixBroadSpelling(unittest.TestCase):
+    """`negative` (Fénix's broad) and `negativeBroad` (DRAK's) are the same keyword."""
+    EXISTING = [{"name": "zdarma", "matchType": "negative", "network": "fulltext"}]
+
+    def _args(self, **kw):
+        base = dict(campaign_id=7, name=None, match_type="negativeBroad", network=None,
+                    keywords_json='[{"name": "zdarma", "matchType": "negative"}]', confirm=True)
+        base.update(kw)
+        return ns(**base)
+
+    def test_add_with_fenix_spelling_is_a_duplicate(self):
+        with mock.patch.object(campaign_negatives.fenix, "call",
+                               side_effect=_neg_list(self.EXISTING)) as call:
+            out, _ = run(campaign_negatives.cmd_negative_campaign_add, self._args())
+        self.assertFalse([c for c in call.call_args_list if c.args[0] == "POST"])
+        self.assertEqual(json.loads(out)["added"], [])
+
+    def test_remove_with_fenix_spelling_finds_it(self):
+        with mock.patch.object(campaign_negatives.fenix, "call",
+                               side_effect=_neg_list(self.EXISTING)) as call:
+            _, code = run(campaign_negatives.cmd_negative_campaign_remove, self._args())
+        self.assertIsNone(code)
+        post = [c for c in call.call_args_list if c.args[0] == "POST"][0]
+        self.assertEqual(post.args[3]["negativeKeywords"][0]["matchType"], "negative")
+
+
 if __name__ == "__main__":
     unittest.main()
