@@ -194,23 +194,113 @@ def _rate_limit_path() -> str:
     return os.path.join(BASE_DIR, f".rate_limit_{ACTIVE_ACCOUNT}.json")
 
 
+# The budget file is shared by every process acting on the same login (several
+# terminals, parallel agents). All reads and writes go through _rate_lock(), and
+# writes replace the file atomically, so a reader never sees a half-written file
+# and a process that slept on the minute ceiling cannot overwrite what others
+# recorded meanwhile.
+RATE_LOCK_TIMEOUT = 30.0  # seconds to wait for the lock before going on without it
+_rate_lock_depth = 0
+
+
+def _rate_lock_path() -> str:
+    return os.path.join(BASE_DIR, f".rate_limit_{ACTIVE_ACCOUNT}.lock")
+
+
+class _rate_lock:
+    """Cross-process exclusive lock on the budget file (re-entrant per process).
+
+    Best effort: if the lock file cannot be opened or the lock is not acquired
+    within RATE_LOCK_TIMEOUT, it proceeds unlocked — bookkeeping must never
+    break a real operation."""
+
+    def __enter__(self) -> "_rate_lock":
+        global _rate_lock_depth
+        self._fh = None
+        _rate_lock_depth += 1
+        if _rate_lock_depth > 1:
+            return self
+        try:
+            fh = open(_rate_lock_path(), "a+")
+        except OSError:
+            return self
+        deadline = time.monotonic() + RATE_LOCK_TIMEOUT
+        while True:
+            try:
+                _lock_fh(fh)
+                self._fh = fh
+                return self
+            except OSError:
+                if time.monotonic() >= deadline:
+                    fh.close()
+                    print(f"WARNING: request-budget lock for '{ACTIVE_ACCOUNT}' busy for "
+                          f"{RATE_LOCK_TIMEOUT:.0f}s — proceeding without it.", file=sys.stderr)
+                    return self
+                time.sleep(0.05)
+
+    def __exit__(self, *exc: object) -> None:
+        global _rate_lock_depth
+        _rate_lock_depth -= 1
+        if self._fh is not None:
+            try:
+                _unlock_fh(self._fh)
+            except OSError:
+                pass
+            self._fh.close()
+
+
+if os.name == "nt":
+    import msvcrt
+
+    def _lock_fh(fh) -> None:  # type: ignore[no-untyped-def]
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+
+    def _unlock_fh(fh) -> None:  # type: ignore[no-untyped-def]
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+else:
+    import fcntl
+
+    def _lock_fh(fh) -> None:  # type: ignore[no-untyped-def]
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def _unlock_fh(fh) -> None:  # type: ignore[no-untyped-def]
+        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+
 def _load_rate_state() -> dict:
     path = _rate_limit_path()
     if os.path.exists(path):
         try:
             with open(path) as f:
-                return json.load(f)
+                state = json.load(f)
+            if isinstance(state, dict):
+                return state
         except (json.JSONDecodeError, OSError):
             pass
     return {"requests": [], "limits": None, "limits_fetched": 0}
 
 
 def _save_rate_state(state: dict) -> None:
+    """Write the state atomically (temp file + os.replace)."""
+    path = _rate_limit_path()
+    tmp = f"{path}.{os.getpid()}.tmp"
     try:
-        with open(_rate_limit_path(), "w") as f:
+        with open(tmp, "w") as f:
             json.dump(state, f)
+        os.replace(tmp, path)
     except OSError:
-        pass  # bookkeeping must never break a real operation
+        # bookkeeping must never break a real operation
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
+def _prune(reqs: list, now: float) -> list:
+    """Keep the last 24 h; drop timestamps from the future (clock moved back)."""
+    return [t for t in reqs if isinstance(t, (int, float)) and 0 <= now - t < 86400]
 
 
 def _ensure_limits(user_id: int | None) -> dict:
@@ -219,7 +309,8 @@ def _ensure_limits(user_id: int | None) -> dict:
 
     `page` is `statsDataLimit` — the max rows one list/report call may return,
     i.e. the paging step size (see _fetch_all)."""
-    state = _load_rate_state()
+    with _rate_lock():
+        state = _load_rate_state()
     cached = state.get("limits")
     if cached and (time.time() - state.get("limits_fetched", 0)) < RATE_LIMIT_REFRESH:
         return cached
@@ -238,72 +329,79 @@ def _ensure_limits(user_id: int | None) -> dict:
         pass  # transient api.limits failure — keep fallbacks, retry next day
 
     result = {"minute": minute, "day": day, "page": page}
-    # Re-load: the api.limits call above just recorded a request timestamp.
-    state = _load_rate_state()
-    state["limits"] = result
-    state["limits_fetched"] = time.time()
-    _save_rate_state(state)
+    # Re-load under the lock: the api.limits call above (and other processes)
+    # recorded request timestamps meanwhile.
+    with _rate_lock():
+        state = _load_rate_state()
+        state["limits"] = result
+        state["limits_fetched"] = time.time()
+        _save_rate_state(state)
     return result
 
 
 def _throttle_request(user_id: int | None) -> None:
-    """Enforce the local per-account request budget before an API call."""
+    """Enforce the local per-account request budget before an API call.
+
+    The state is re-read from disk on every pass (under the lock), so time
+    spent sleeping on the minute ceiling never overwrites requests that other
+    processes recorded in the meantime."""
     limits = _ensure_limits(user_id)
     minute_cap = max(1, int(limits["minute"] * RATE_LIMIT_SAFETY))
     day_cap = max(1, int(limits["day"] * RATE_LIMIT_SAFETY))
 
-    state = _load_rate_state()
-    now = time.time()
-    reqs = [t for t in state.get("requests", []) if now - t < 86400]
-
-    # Day ceiling — hard stop, never loop.
-    if len(reqs) >= day_cap:
-        wait_h = (86400 - (now - min(reqs))) / 3600
-        state["requests"] = reqs
-        _save_rate_state(state)
-        _fail_msg(
-            f"daily request budget reached for account '{ACTIVE_ACCOUNT}' "
-            f"({len(reqs)}/{limits['day']} incl. {int(RATE_LIMIT_SAFETY*100)}% safety "
-            f"margin). Resets in ~{wait_h:.1f}h. Aborting to protect the account.",
-            account=ACTIVE_ACCOUNT, resetsInHours=round(wait_h, 1),
-        )
-
-    # Minute ceiling — wait out the rolling 60s window.
     waited = 0.0
     while True:
-        minute_reqs = [t for t in reqs if now - t < 60]
-        if len(minute_reqs) < minute_cap:
-            break
-        sleep_for = max(1.0, 60 - (now - min(minute_reqs)) + 0.5)
+        with _rate_lock():
+            state = _load_rate_state()
+            now = time.time()
+            reqs = _prune(state.get("requests", []), now)
+
+            # Day ceiling — hard stop, never loop.
+            if len(reqs) >= day_cap:
+                wait_h = (86400 - (now - min(reqs))) / 3600
+                state["requests"] = reqs
+                _save_rate_state(state)
+                day_full = True
+            else:
+                day_full = False
+                minute_reqs = [t for t in reqs if now - t < 60]
+                if len(minute_reqs) < minute_cap:
+                    return
+                sleep_for = max(1.0, 60 - (now - min(minute_reqs)) + 0.5)
+        if day_full:
+            _fail_msg(
+                f"daily request budget reached for account '{ACTIVE_ACCOUNT}' "
+                f"({len(reqs)}/{limits['day']} incl. {int(RATE_LIMIT_SAFETY*100)}% safety "
+                f"margin). Resets in ~{wait_h:.1f}h. Aborting to protect the account.",
+                account=ACTIVE_ACCOUNT, resetsInHours=round(wait_h, 1),
+            )
+
+        # Minute ceiling — wait out the rolling 60s window (lock released).
         if waited + sleep_for > RATE_LIMIT_MAX_WAIT:
             print(
                 f"WARNING: minute request budget for '{ACTIVE_ACCOUNT}' still full "
                 f"after {int(waited)}s — proceeding; Sklik may return 429.",
                 file=sys.stderr,
             )
-            break
+            return
         print(
             f"Rate budget: {len(minute_reqs)}/{limits['minute']} req/min for "
             f"'{ACTIVE_ACCOUNT}', waiting {sleep_for:.0f}s…",
             file=sys.stderr,
         )
         time.sleep(sleep_for)
-        now = time.time()
-        reqs = [t for t in reqs if now - t < 86400]
         waited += sleep_for
-
-    state["requests"] = reqs
-    _save_rate_state(state)
 
 
 def _record_request() -> None:
     """Append the current request's timestamp to the rolling local budget."""
-    state = _load_rate_state()
-    now = time.time()
-    reqs = [t for t in state.get("requests", []) if now - t < 86400]
-    reqs.append(now)
-    state["requests"] = reqs
-    _save_rate_state(state)
+    with _rate_lock():
+        state = _load_rate_state()
+        now = time.time()
+        reqs = _prune(state.get("requests", []), now)
+        reqs.append(now)
+        state["requests"] = reqs
+        _save_rate_state(state)
 
 
 # ---------------------------------------------------------------------------

@@ -155,9 +155,11 @@ def cmd_pulse(args: argparse.Namespace) -> None:
         d_to = datetime.strptime(date_to, "%Y-%m-%d")
         window = (d_to - d_from).days + 1
     else:
+        # Default window ends YESTERDAY: today's stats are partial, so a window
+        # ending today makes every "vs previous period" delta look like a drop.
         window = args.days
-        d_to = today
-        d_from = today - timedelta(days=window - 1)
+        d_to = today if getattr(args, "include_today", False) else today - timedelta(days=1)
+        d_from = d_to - timedelta(days=window - 1)
         date_from = d_from.strftime("%Y-%m-%d")
         date_to = d_to.strftime("%Y-%m-%d")
 
@@ -239,13 +241,14 @@ def cmd_pulse(args: argparse.Namespace) -> None:
         totals["d_impr"] = _pct_delta(tot["impressions"], ptot["impressions"])
         totals["d_conv"] = _pct_delta(tot["conversions"], ptot["conversions"])
 
-    # Movers: biggest absolute cost & conversion swings vs previous period.
+    # Movers: biggest absolute cost & conversion swings vs previous period —
+    # over ALL campaigns, so one that fell to zero impressions still shows up.
     movers = []
     if compare:
-        for r in sorted(active, key=lambda r: abs(r["_cost"] - r["_prev_cost"]), reverse=True)[:3]:
+        for r in sorted(rows, key=lambda r: abs(r["_cost"] - r["_prev_cost"]), reverse=True)[:3]:
             if r["_cost"] != r["_prev_cost"]:
                 movers.append(f"{r['name']}: cost {r['d_cost']}")
-        for r in sorted(active, key=lambda r: abs(r["_conv"] - r["_prev_conv"]), reverse=True)[:2]:
+        for r in sorted(rows, key=lambda r: abs(r["_conv"] - r["_prev_conv"]), reverse=True)[:2]:
             if r["_conv"] != r["_prev_conv"]:
                 movers.append(f"{r['name']}: conv {r['d_conv']}")
 

@@ -7,3 +7,5 @@ __pycache__/
 .rate_limit_*.json
 .fenix_cache_*.json
 .DS_Store
+.rate_limit_*.lock
+.rate_limit_*.tmp
