@@ -418,6 +418,14 @@ def cmd_keyword_set(args: argparse.Namespace) -> None:
             item["url"] = kw["url"]
         kws.append(item)
 
+    if not kws:
+        _fail_msg("--keywords-json is empty — refusing (with --remove-others it would "
+                  "delete every keyword of the group).", groupId=args.group_id)
+    if args.remove_others and not getattr(args, "confirm", False):
+        _fail_msg("--remove-others deletes every keyword of the group that is not in "
+                  "--keywords-json — add --confirm.", groupId=args.group_id,
+                  keywordsInPayload=len(kws))
+
     data = _api_call("keywords.set",
                      [args.group_id, kws, bool(args.remove_others)],
                      getattr(args, "user_id", None))

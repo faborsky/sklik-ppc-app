@@ -251,7 +251,10 @@ def main() -> None:
         "pulse",
         help="Account-wide PPC pulse: one compact digest (totals + per-campaign + deltas)",
     )
-    p.add_argument("--days", type=int, default=7, help="Window length in days (default 7)")
+    p.add_argument("--days", type=int, default=7,
+                   help="Window length in days (default 7), ending yesterday")
+    p.add_argument("--include-today", action="store_true",
+                   help="End the --days window today (partial day) instead of yesterday")
     p.add_argument("--date-from", help="Start date YYYY-MM-DD (use with --date-to; overrides --days)")
     p.add_argument("--date-to", help="End date YYYY-MM-DD (use with --date-from; overrides --days)")
     p.add_argument("--no-compare", action="store_true",
@@ -430,7 +433,9 @@ def main() -> None:
     p.add_argument("--keywords-json", required=True,
                    help='JSON array: [{"name":"kw","matchType":"broad","cpc":5.0,"url":"…"}] or ["kw1","kw2"]')
     p.add_argument("--remove-others", action="store_true",
-                   help="Also DELETE every keyword not present in the payload")
+                   help="Also DELETE every keyword not present in the payload (needs --confirm)")
+    p.add_argument("--confirm", action="store_true",
+                   help="Required with --remove-others (the sync deletes keywords)")
     p.add_argument("--json", **json_kwargs)
 
     # --- ads ---
