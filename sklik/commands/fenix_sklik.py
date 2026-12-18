@@ -57,7 +57,9 @@ _CAMPAIGN_ATTRS = ("id", "name", "type", "status", "isDeleted", "adSelection",
                    "budget.id", "budget.name", "budget.dayBudget",
                    "startDate", "endDate",
                    # `capping` as a whole is a 422 — only its dotted fields work
-                   "capping.maxImpressions", "capping.maxImpressionsPeriod")
+                   "capping.maxImpressions", "capping.maxImpressionsPeriod",
+                   # spec 1.57.0 (2026-12-17); null on campaigns without one (live 2026-12-18)
+                   "biddingStrategy")
 _GROUP_ATTRS = ("id", "name", "status", "isDeleted", "createDate", "cpc", "cpm")
 _AD_ATTRS = ("id", "type", "status", "adStatus", "isDeleted", "createDate",
              "startDate", "endDate",
