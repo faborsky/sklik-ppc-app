@@ -210,18 +210,77 @@ def _print_stat_row(head: str, r: dict) -> None:
           f"Sold: {r.get('itemsSold', 0)}")
 
 
+# Fénix 1.49.0 (2026-12-07): a Nákupy statistics request may span at most 31
+# days, both ends included (longer is a 422, seen live 2026-12-18). Longer
+# windows are split into such chunks and summed client-side.
+_STATS_MAX_DAYS = 31
+# Counters that add up across chunks; the ratios are recomputed from them.
+_ADDITIVE = ("impressions", "clicks", "conversions", "directConversions",
+             "conversionValue", "totalMoney", "itemsSold")
+
+
+def _date_chunks(date_from: str, date_to: str, max_days: int = _STATS_MAX_DAYS) -> list[tuple[str, str]]:
+    d1 = datetime.strptime(date_from, "%Y-%m-%d")
+    d2 = datetime.strptime(date_to, "%Y-%m-%d")
+    if d2 < d1:
+        _fail_msg(f"--date-to {date_to} is before --date-from {date_from}.")
+    out = []
+    while d1 <= d2:
+        end = min(d1 + timedelta(days=max_days - 1), d2)
+        out.append((d1.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d")))
+        d1 = end + timedelta(days=1)
+    return out
+
+
+def _ratios(row: dict) -> dict:
+    """Recompute the ratio columns of a summed row from its counters."""
+    def div(a, b, digits=4):
+        return round(a / b, digits) if b else 0.0
+    imp, clk = row.get("impressions") or 0, row.get("clicks") or 0
+    cost, val, conv = row.get("totalMoney") or 0, row.get("conversionValue") or 0, row.get("conversions") or 0
+    for key, value in (("ctr", div(clk, imp)), ("avgCpc", div(cost, clk, 2)),
+                       ("pno", div(cost, val)), ("conversionRatio", div(conv, clk)),
+                       ("conversionPrice", div(cost, conv, 2))):
+        if key in row:
+            row[key] = value
+    return row
+
+
+def _merge_rows(rows: list[dict]) -> list[dict]:
+    """Sum rows of several chunks that share every dimension (non-metric) value."""
+    merged: dict = {}
+    for r in rows:
+        key = tuple(sorted((k, str(v)) for k, v in r.items() if k not in _STAT_METRICS))
+        if key not in merged:
+            merged[key] = dict(r)
+            continue
+        m = merged[key]
+        for k in _ADDITIVE:
+            if k in r:
+                m[k] = round((m.get(k) or 0) + (r.get(k) or 0), 2)
+    return [_ratios(m) for m in merged.values()]
+
+
+def _merge_sums(all_sums: list[dict]) -> dict:
+    if len(all_sums) == 1:
+        return all_sums[0]
+    out: dict = {}
+    for s in all_sums:
+        for k, v in s.items():
+            if k in _ADDITIVE:
+                out[k] = round((out.get(k) or 0) + (v or 0), 2)
+            elif k not in out:
+                out[k] = v
+    return _ratios(out)
+
+
 def cmd_nakupy_stats(args: argparse.Namespace) -> None:
     """Shopping statistics, split by placement/device/auction type or category."""
     premise = fenix.resolve_premise(args.premise_id)
     date_from = args.date_from or (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
     date_to = args.date_to or datetime.now().strftime("%Y-%m-%d")
 
-    body: dict = {
-        "from": f"{date_from}T00:00:00Z",
-        "to": f"{date_to}T23:59:59Z",
-        "format": ["json"],
-        "granularity": args.granularity,
-    }
+    body: dict = {"format": ["json"], "granularity": args.granularity}
     if args.by_category:
         endpoint = "/nakupy/statistics/category"
         if args.split:
@@ -236,15 +295,28 @@ def cmd_nakupy_stats(args: argparse.Namespace) -> None:
                           f"Allowed: {', '.join(_SPLIT_CHOICES)}.")
             body["splitStats"] = splits
 
-    created = fenix.call("POST", endpoint, {"premiseId": premise}, body=body)
-    report_id = created.get("id")
-    if report_id is None:
-        _fail_msg("Fénix accepted the statistics request but returned no report id.",
-                  detail=created)
-
-    report = fenix.poll_report(report_id)
-    rows = report.get("stats") or []
-    sums = report.get("sums") or {}
+    chunks = _date_chunks(date_from, date_to)
+    all_rows: list[dict] = []
+    all_sums: list[dict] = []
+    for c_from, c_to in chunks:
+        created = fenix.call("POST", endpoint, {"premiseId": premise},
+                             body={**body, "from": f"{c_from}T00:00:00Z",
+                                   "to": f"{c_to}T23:59:59Z"})
+        report_id = created.get("id")
+        if report_id is None:
+            _fail_msg("Fénix accepted the statistics request but returned no report id.",
+                      detail=created)
+        report = fenix.poll_report(report_id)
+        all_rows.extend(report.get("stats") or [])
+        if report.get("sums"):
+            all_sums.append(report["sums"])
+    if len(chunks) > 1:
+        rows = _merge_rows(all_rows)
+        print(f"NOTE: {len(chunks)} requests of at most {_STATS_MAX_DAYS} days (API limit), "
+              "summed; ratios recomputed from the summed counters.", file=sys.stderr)
+    else:
+        rows = all_rows
+    sums = _merge_sums(all_sums) if all_sums else {}
 
     if args.json:
         _output_json({"from": date_from, "to": date_to,

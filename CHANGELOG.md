@@ -2,6 +2,14 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
+## [Nevydáno] — Nákupy podle Fénixu 1.49-1.57: okna nad 31 dní, desetinné modifikátory
+
+Přispěl grunapavel-dev.
+
+- **OPRAVENO: `nakupy-stats` s oknem delším než 31 dní** končilo `422` (limit API od Fénixu 1.49.0, 7. 12. 2026). Okno se teď rozdělí na úseky po 31 dnech a výsledky se sečtou. Řádky se slučují podle dimenzí, poměry (CTR, CPC, PNO, konverzní poměr, cena konverze) se přepočítají ze součtů. Ověřeno živě: říjen a listopad zvlášť dávají stejné součty jako sloučený dotaz.
+- **Dokumentace:** `maxCpcMultiplier` může být od Fénixu 1.56.0 desetinné číslo, kdežto `campaign-update --device-bids` bere jen celá procenta, takže se hodnota musí před kopírováním zaokrouhlit.
+- `fenix-campaigns --json` vrací i `biddingStrategy` (Fénix 1.57.0).
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).
