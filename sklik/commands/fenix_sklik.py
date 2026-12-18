@@ -573,6 +573,63 @@ def _ad_types(campaign_id: int, group_id: int, ad_ids: list[int]) -> dict[int, s
     return {i: types[i] for i in ad_ids}
 
 
+def _group_capping(args: argparse.Namespace) -> dict | bool:
+    """`capping` for a group PATCH from the --capping-* flags, or False when no
+    capping flag was given. There is no way to REMOVE a group cap through the
+    API (live 2026-12-18): Fénix answers `capping: null` with 204 and changes
+    nothing, DRAK `groups.update` rejects 0 (406) and null (400)."""
+    capping: dict = {}
+    if args.capping_max is not None:
+        capping["maxImpressions"] = args.capping_max
+    if args.capping_period:
+        capping["maxImpressionsPeriod"] = args.capping_period
+    if args.capping_min_delay is not None:
+        capping["minDelay"] = args.capping_min_delay
+    if args.capping_min_delay_period:
+        capping["minDelayPeriod"] = args.capping_min_delay_period
+    for a, b in (("maxImpressions", "maxImpressionsPeriod"), ("minDelay", "minDelayPeriod")):
+        if (a in capping) != (b in capping):
+            _fail_msg("--capping-max needs --capping-period and "
+                      "--capping-min-delay needs --capping-min-delay-period (and vice versa).")
+    return capping or False
+
+
+def cmd_fenix_group_update(args: argparse.Namespace) -> None:
+    """Update one ad group: name, status, max CPC / CPM, group frequency cap.
+
+    PATCH /sklik/campaigns/{c}/groups/{g}/ (spec 1.58.0, `UpdateGroupAttributes`):
+    every field optional, money in haléře, `capping: null` removes the cap.
+    `--dry-run` = the API's own dryRun=true (validates, persists nothing)."""
+    body: dict = {}
+    if args.name:
+        body["name"] = args.name
+    if args.status:
+        body["status"] = args.status
+    if args.cpc is not None:
+        body["cpc"] = _czk_to_halere(args.cpc)
+    if args.cpm is not None:
+        body["cpm"] = _czk_to_halere(args.cpm)
+    capping = _group_capping(args)
+    if capping is not False:
+        body["capping"] = capping
+    if not body:
+        _fail_msg("No fields to update.")
+    path = f"/sklik/campaigns/{args.campaign_id}/groups/{args.group_id}/"
+    if args.dry_run and "capping" in body:
+        # dryRun=true with `capping` is an HTTP 500 on the live API (2026-12-18),
+        # while the same PATCH without dryRun works — so validate the rest only.
+        print("NOTE: the API's dry run fails (HTTP 500) whenever `capping` is sent; "
+              "validating the other fields only — the cap itself is not checked.",
+              file=sys.stderr)
+        rest = {k: v for k, v in body.items() if k != "capping"}
+        if rest:
+            fenix.call("PATCH", path, {"dryRun": "true"}, body=rest)
+    else:
+        fenix.call("PATCH", path, {"dryRun": "true"} if args.dry_run else None, body=body)
+    _report_update(args, f"Group {args.group_id}", body,
+                   campaignId=args.campaign_id, groupId=args.group_id)
+
+
 def cmd_fenix_ad_update(args: argparse.Namespace) -> None:
     """Update ads of one group (any type, banners included): status, dates, name.
 

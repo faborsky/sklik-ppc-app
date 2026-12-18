@@ -2,6 +2,13 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
+## [Nevydáno] — `fenix-group-update`
+
+Přispěl grunapavel-dev.
+
+- **NOVÉ: `fenix-group-update`**: úprava sestavy přes Fénix (název, stav, max. CPC a CPM, frekvenční strop sestavy včetně minimálního odstupu zobrazení) s `--dry-run`.
+- Ověřeno živě na pozastavené testovací sestavě: zápis názvu, CPC i stropu funguje. Dvě omezení API: **strop sestavy nejde odebrat** (Fénix `capping: null` vrátí 204 a nic nezmění, DRAK odmítne 0 i null) a **náhled se stropem končí HTTP 500**, proto `--dry-run` ověří jen ostatní pole a upozorní na to.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).

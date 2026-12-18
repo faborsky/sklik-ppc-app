@@ -81,7 +81,7 @@ from sklik.commands.fenix_sklik import (
     cmd_fenix_campaigns, cmd_fenix_groups, cmd_fenix_ads, cmd_fenix_negatives,
     cmd_fenix_campaign_create, cmd_fenix_group_create, cmd_fenix_ad_create,
     cmd_fenix_negative_add, cmd_fenix_negative_remove,
-    cmd_fenix_campaign_update, cmd_fenix_ad_update,
+    cmd_fenix_campaign_update, cmd_fenix_ad_update, cmd_fenix_group_update,
 )
 import sklik.fenix as fenix
 from sklik.reports import STAT_GRANULARITIES
@@ -162,7 +162,7 @@ _FENIX_COMMANDS = frozenset({
     "fenix-campaigns", "fenix-groups", "fenix-ads", "fenix-negatives",
     "fenix-campaign-create", "fenix-group-create", "fenix-ad-create",
     "fenix-negative-add", "fenix-negative-remove",
-    "fenix-campaign-update", "fenix-ad-update",
+    "fenix-campaign-update", "fenix-ad-update", "fenix-group-update",
     "sem-status", "sem-conversions", "sem-conversion-create",
     "sem-conversion-update", "sem-conversion-remove",
 })
@@ -1288,6 +1288,26 @@ def main() -> None:
     p.add_argument("--json", **json_kwargs)
 
     p = subparsers.add_parser(
+        "fenix-group-update",
+        help="Update an ad group: name, status, max CPC/CPM, frequency cap; --dry-run validates only (Fénix)")
+    p.add_argument("--campaign-id", type=int, required=True, help="Campaign ID")
+    p.add_argument("--group-id", type=int, required=True, help="Group ID")
+    p.add_argument("--name", help="New group name")
+    p.add_argument("--status", choices=["active", "suspend"], help="Group status")
+    p.add_argument("--cpc", type=float, help="Max CPC in CZK")
+    p.add_argument("--cpm", type=float, help="Max CPM in CZK")
+    p.add_argument("--capping-max", type=int,
+                   help="Frequency cap: max impressions per user per --capping-period")
+    p.add_argument("--capping-period", choices=["daily", "weekly", "monthly", "whole"],
+                   help="Period of --capping-max")
+    p.add_argument("--capping-min-delay", type=int,
+                   help="Minimum delay between two impressions to one user")
+    p.add_argument("--capping-min-delay-period", choices=["minute", "hour"],
+                   help="Unit of --capping-min-delay")
+    p.add_argument("--dry-run", **update_dry_run_kwargs)
+    p.add_argument("--json", **json_kwargs)
+
+    p = subparsers.add_parser(
         "fenix-ad-update",
         help="Update ads of one group, banners too: status, start/end date, "
              "name; --dry-run validates only (Fénix)")
@@ -1442,6 +1462,7 @@ def main() -> None:
         "fenix-negative-remove": cmd_fenix_negative_remove,
         "fenix-campaign-update": cmd_fenix_campaign_update,
         "fenix-ad-update": cmd_fenix_ad_update,
+        "fenix-group-update": cmd_fenix_group_update,
     }
 
     commands[args.command](args)
