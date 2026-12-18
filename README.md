@@ -413,7 +413,7 @@ Cílení obsahových sestav na konkrétní weby (v Skliku „umístění“). Vz
 
 | Příkaz | Klíčové přepínače |
 |--------|-------------------|
-| `placements` | `--group-id`, `--json` |
+| `placements` | `--group-id`, `--include-deleted` (i odebraná umístění, označená `deleted`), `--json`. Odebraná umístění ve výchozím stavu nevypíše: report `patterns` je vrací se stavem `active` |
 | `placement-create` | `--group-id`, `--pattern "forbes.cz"`, `--cpc` (CZK, volitelně přebije CPC sestavy), `--status`, `--json` |
 | `placement-remove` | `--pattern-id`, `--confirm`, `--json` |
 | `placements-excluded` | `--group-id`, `--json`. Výpis vyloučených webů |

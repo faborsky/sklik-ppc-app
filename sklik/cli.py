@@ -920,6 +920,8 @@ def main() -> None:
     # --- placements ---
     p = subparsers.add_parser("placements", help="List placement patterns (content network targeting)")
     p.add_argument("--group-id", type=int, help="Filter by group ID")
+    p.add_argument("--include-deleted", action="store_true",
+                   help="Also list removed placements (marked deleted; hidden by default)")
     p.add_argument("--json", **json_kwargs)
 
     # --- placement-create ---

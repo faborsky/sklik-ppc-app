@@ -23,13 +23,21 @@ from sklik.reports import _fetch_report, _fetch_listing_report, STAT_COLUMNS
 # to a group. There is no patterns.list — listing goes through the report API.
 
 def cmd_placements(args: argparse.Namespace) -> None:
-    """List placement patterns (content network targeting)."""
+    """List placement patterns (content network targeting).
+
+    The patterns report returns removed patterns too, with their last status
+    (`active`), and has no deleted column. So the listing asks for live ones
+    only (`isDeleted: false`, as placements-excluded does); --include-deleted
+    adds the removed ones from a second `isDeleted: true` report, marked."""
     date_to = datetime.now().strftime("%Y-%m-%d")
     date_from = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-    report = _fetch_report(
-        "patterns", {}, date_from, date_to,
-        ["id", "pattern", "status", "cpc", "group.id", "group.name"],
-        user_id=getattr(args, "user_id", None))
+    cols = ["id", "pattern", "status", "cpc", "group.id", "group.name"]
+    uid = getattr(args, "user_id", None)
+    report = [dict(r, deleted=False) for r in
+              _fetch_report("patterns", {"isDeleted": False}, date_from, date_to, cols, user_id=uid)]
+    if getattr(args, "include_deleted", False):
+        report += [dict(r, deleted=True) for r in
+                   _fetch_report("patterns", {"isDeleted": True}, date_from, date_to, cols, user_id=uid)]
 
     if args.group_id:
         report = [r for r in report
@@ -43,6 +51,7 @@ def cmd_placements(args: argparse.Namespace) -> None:
             "cpc": _halere_to_czk(r.get("cpc")),
             "groupId": r.get("group", {}).get("id") if isinstance(r.get("group"), dict) else r.get("group.id"),
             "groupName": r.get("group", {}).get("name") if isinstance(r.get("group"), dict) else r.get("group.name"),
+            "deleted": r["deleted"],
         } for r in report]
         _output_json(out)
     else:
@@ -53,8 +62,9 @@ def cmd_placements(args: argparse.Namespace) -> None:
         print("-" * 80)
         for r in report:
             g_name = r.get("group", {}).get("name", "") if isinstance(r.get("group"), dict) else r.get("group.name", "")
+            status = "deleted" if r["deleted"] else (r.get("status") or "")
             print(f"{r.get('id', ''):<12} {(r.get('pattern') or ''):<35} "
-                  f"{(r.get('status') or ''):<10} {g_name}")
+                  f"{status:<10} {g_name}")
 
 
 def cmd_placement_create(args: argparse.Namespace) -> None:
