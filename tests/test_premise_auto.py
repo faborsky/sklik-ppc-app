@@ -51,6 +51,13 @@ class TestPremiseAuto(unittest.TestCase):
             nakupy._premise(ns(premise_id=None))
         res.assert_called_once_with(None)
 
+    def test_deleted_campaign_of_old_shop_is_ignored(self):
+        data = {"items": [{"id": 1, "name": "Z", "zboziPremiseId": 555},
+                          {"id": 2, "name": "old", "zboziPremiseId": 9, "isDeleted": True}]}
+        with mock.patch.object(nakupy.fenix, "call", return_value=data) as call:
+            self.assertEqual(nakupy._premise(ns(premise_id=None)), 555)
+        self.assertEqual(call.call_args.args[2]["isDeleted"], "false")
+
 
 if __name__ == "__main__":
     unittest.main()

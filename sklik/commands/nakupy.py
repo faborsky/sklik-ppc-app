@@ -53,11 +53,17 @@ _SHOP_ITEM_LIMITS = {"plain": 3000, "search_info": 300, "product_detail": 50}
 
 
 def _zbozi_shops() -> list[dict]:
-    """[{premiseId, campaignName}] from the account's Zboží campaigns."""
-    data = fenix.call("GET", "/sklik/campaigns/",
-                      {"a": ["id", "name", "status", "zboziPremiseId"], "type": "zbozi"})
+    """[{premiseId, campaignName}] from the account's live Zboží campaigns.
+
+    Deleted campaigns are filtered out (query filter and locally, like the
+    `fenix-*` listings), so a removed campaign of an old shop can neither make
+    the account look like it has several shops nor be picked as the only one.
+    Read through every page."""
+    rows = fenix.fetch_all_offset("/sklik/campaigns/", {
+        "a": ["id", "name", "status", "isDeleted", "zboziPremiseId"],
+        "type": "zbozi", "isDeleted": "false"})
     return [{"premiseId": c.get("zboziPremiseId"), "campaignName": c.get("name")}
-            for c in data.get("items") or [] if c.get("zboziPremiseId")]
+            for c in rows if c.get("zboziPremiseId") and not c.get("isDeleted")]
 
 
 def _premise(args: argparse.Namespace) -> int:
