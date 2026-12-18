@@ -25,6 +25,7 @@ endpoint keeps DRAK conventions while the rest of Fénix does not:
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 import urllib.parse
@@ -347,3 +348,124 @@ def cmd_shop_items(args: argparse.Namespace) -> None:
     if not args.all and total is not None and total > len(items):
         print(f"NOTE: showing {len(items)} of {total} items — add --all to page "
               "through the whole feed.", file=sys.stderr)
+
+
+# ---------------------------------------------------------------------------
+# Per-item CPC (PATCH /nakupy/shop-items/)
+# ---------------------------------------------------------------------------
+
+_CPC_BATCH = 50   # spec: ItemChangesPayload.items maxItems
+
+
+def _cpc_items(args: argparse.Namespace) -> list[dict]:
+    """[{id, searchMaxCpc?, productMaxCpc?}] from --items-json or --item-id + the CPC flags."""
+    if args.items_json:
+        try:
+            raw = json.loads(args.items_json)
+        except json.JSONDecodeError as e:
+            _fail_msg(f"Invalid --items-json: {e}")
+        items = []
+        for r in raw:
+            if not isinstance(r, dict) or not r.get("id"):
+                _fail_msg('--items-json wants [{"id": "ITEM_ID", "searchMaxCpc": 5, "productMaxCpc": 6}, …]')
+            item = {"id": str(r["id"])}
+            for k in ("searchMaxCpc", "productMaxCpc"):
+                if r.get(k) is not None:
+                    item[k] = round(float(r[k]), 2)
+            items.append(item)
+    else:
+        if not args.item_id or (args.search_cpc is None and args.product_cpc is None):
+            _fail_msg("Give --item-id with --search-cpc and/or --product-cpc, or --items-json.")
+        items = []
+        for i in [s.strip() for s in args.item_id.split(",") if s.strip()]:
+            item = {"id": i}
+            if args.search_cpc is not None:
+                item["searchMaxCpc"] = round(args.search_cpc, 2)
+            if args.product_cpc is not None:
+                item["productMaxCpc"] = round(args.product_cpc, 2)
+            items.append(item)
+    bad = [i["id"] for i in items if len(i) == 1]
+    if bad:
+        _fail_msg(f"No CPC given for: {', '.join(bad)}.")
+    for i in items:
+        for k in ("searchMaxCpc", "productMaxCpc"):
+            if k in i and i[k] <= 0:
+                _fail_msg(f"{k} must be above 0 (item {i['id']}).")
+    ids = [i["id"] for i in items]
+    if len(set(ids)) != len(ids):
+        _fail_msg("An item ID is listed twice.")
+    return items
+
+
+def _current_search_cpc(premise: int, ids: list[str]) -> dict[str, dict]:
+    """Current maxCpcSearch / minCpc of the given items (itemId filter, ≤100 per call)."""
+    out: dict[str, dict] = {}
+    for k in range(0, len(ids), 100):
+        data = fenix.call("GET", "/nakupy/shop-items/",
+                          {"premiseId": premise, "itemId": ids[k:k + 100], "limit": 100})
+        for it in data.get("items") or []:
+            out[str(it.get("itemId"))] = {"maxCpcSearch": it.get("maxCpcSearch"),
+                                          "minCpc": it.get("minCpc"), "name": it.get("name")}
+    return out
+
+
+def cmd_shop_items_cpc(args: argparse.Namespace) -> None:
+    """Set the max CPC of individual shop items (search and/or product page) through
+    the API instead of the feed — PATCH /nakupy/shop-items/ (≤50 items per call).
+
+    The endpoint has NO dryRun, so --dry-run is a local preview only, and a real
+    write needs --confirm. The current search CPC is read first and shown as
+    BEFORE (the API does not return the product-page CPC). Whether the next feed
+    import overwrites these values with MAX_CPC / MAX_CPC_SEARCH from the feed is
+    not documented — check after the next import."""
+    premise = fenix.resolve_premise(args.premise_id)
+    items = _cpc_items(args)
+    ids = [i["id"] for i in items]
+    current = _current_search_cpc(premise, ids)
+    unknown = [i for i in ids if i not in current]
+    if unknown:
+        _fail_msg(f"Not in the shop's items: {', '.join(unknown)} — nothing was sent.",
+                  notFound=unknown)
+    below = [i["id"] for i in items if i.get("searchMaxCpc") is not None
+             and current[i["id"]].get("minCpc") and i["searchMaxCpc"] < current[i["id"]]["minCpc"]]
+    preview = [{"id": i["id"], "name": current[i["id"]].get("name"),
+                "searchMaxCpcBefore": current[i["id"]].get("maxCpcSearch"),
+                "minCpc": current[i["id"]].get("minCpc"), **{k: v for k, v in i.items() if k != "id"}}
+               for i in items]
+
+    if args.dry_run or not args.confirm:
+        if args.json:
+            _output_json({"dryRun": "local", "sent": False, "premiseId": premise,
+                          "items": preview, "belowMinCpc": below})
+        else:
+            print(f"PREVIEW (nothing sent{'' if args.dry_run else ' — add --confirm to write'}), "
+                  f"shop {premise}, {len(items)} item(s):")
+            for r in preview:
+                new = ", ".join(f"{k}={_czk(r[k])}" for k in ("searchMaxCpc", "productMaxCpc") if k in r)
+                print(f"  {r['id']:24} search CPC {_czk(r['searchMaxCpcBefore'])} → {new}"
+                      f"  (min {_czk(r['minCpc'])})  {(r.get('name') or '')[:40]}")
+        if below:
+            print(f"NOTE: below the item's minimum CPC: {', '.join(below)}", file=sys.stderr)
+        if not args.dry_run and not args.confirm:
+            sys.exit(1)
+        return
+
+    failed: list = []
+    for k in range(0, len(items), _CPC_BATCH):
+        data = fenix.call("PATCH", "/nakupy/shop-items/", {"premiseId": premise},
+                          body={"items": items[k:k + _CPC_BATCH]})
+        # 206 = partial: the body lists the items that were NOT updated.
+        if isinstance(data, dict):
+            failed.extend(data.get("items") or data.get("errors") or [])
+    after = _current_search_cpc(premise, ids)
+    result = [{**r, "searchMaxCpcAfter": after.get(r["id"], {}).get("maxCpcSearch")} for r in preview]
+    if args.json:
+        _output_json({"sent": True, "premiseId": premise, "items": result, "failed": failed})
+        return
+    print(f"Sent {len(items)} item(s) to shop {premise}"
+          + (f"; NOT updated: {json.dumps(failed, ensure_ascii=False)}" if failed else "") + ".")
+    for r in result:
+        print(f"  {r['id']:24} search CPC {_czk(r['searchMaxCpcBefore'])} → now {_czk(r['searchMaxCpcAfter'])}")
+    print("NOTE: the change may take a while to show, and the next feed import may overwrite "
+          "it with MAX_CPC / MAX_CPC_SEARCH from the feed (not documented) — check later.",
+          file=sys.stderr)

@@ -472,6 +472,7 @@ Seznam Nákupy (dřív Zboží.cz): feed, diagnostika položek, modifikátory na
 | `nakupy-campaigns` | `--premise-id`, `--json`. Nákupní kampaně + modifikátory nabídek (web / zařízení / typ aukce) |
 | `nakupy-stats` | `--date-from`, `--date-to`, `--split "webType,deviceType,productType,conversionId"`, `--by-category`, `--granularity`, `--premise-id`, `--json` |
 | `shop-items` | `--premise-id`, `--all`, `--limit`, `--unpaired`/`--paired`, `--item-id "A,B"`, `--product-detail` (pozice v aukci + potřebná CPC), `--search-info`, `--json` |
+| `shop-items-cpc` | `--premise-id`, `--item-id "A,B"` + `--search-cpc` (vyhledávání, `MAX_CPC_SEARCH`) a/nebo `--product-cpc` (karta produktu, `MAX_CPC`), nebo `--items-json` pro různá CPC, `--dry-run`, `--confirm`, `--json`. Nastaví CPC jednotlivým produktům přes API, bez feedu. Nejdřív načte současné CPC a ukáže PŘED a PO. Bez `--confirm` jen náhled, protože API nemá vlastní dry run. Jestli další import feedu hodnotu z `MAX_CPC` nepřepíše, není zdokumentované |
 
 **Dvě konvence se tu liší od zbytku appky:**
 
