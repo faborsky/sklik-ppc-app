@@ -1284,6 +1284,10 @@ def main() -> None:
                    help="Websites to exclude (REPLACES the whole list)")
     p.add_argument("--no-excluded-urls", action="store_true",
                    help="Clear the excluded-websites list")
+    p.add_argument("--add-excluded-urls", nargs="+", metavar="URL",
+                   help="Add websites to the CURRENT excluded list (read first, duplicates skipped)")
+    p.add_argument("--remove-excluded-urls", nargs="+", metavar="URL",
+                   help="Remove websites from the current excluded list")
     p.add_argument("--dry-run", **update_dry_run_kwargs)
     p.add_argument("--json", **json_kwargs)
 

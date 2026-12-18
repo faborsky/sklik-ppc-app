@@ -57,7 +57,9 @@ _CAMPAIGN_ATTRS = ("id", "name", "type", "status", "isDeleted", "adSelection",
                    "budget.id", "budget.name", "budget.dayBudget",
                    "startDate", "endDate",
                    # `capping` as a whole is a 422 — only its dotted fields work
-                   "capping.maxImpressions", "capping.maxImpressionsPeriod")
+                   "capping.maxImpressions", "capping.maxImpressionsPeriod",
+                   # read live 2026-12-18 for every campaign type incl. zbozi/simple
+                   "excludedUrls")
 _GROUP_ATTRS = ("id", "name", "status", "isDeleted", "createDate", "cpc", "cpm")
 _AD_ATTRS = ("id", "type", "status", "adStatus", "isDeleted", "createDate",
              "startDate", "endDate",
@@ -222,8 +224,8 @@ def cmd_fenix_campaigns(args: argparse.Namespace) -> None:
         print("No campaigns found.")
         return
     print(f"{'ID':<12} {'Name':<35} {'Status':<10} {'Type':<10} "
-          f"{'Day Budget':<12} {'Rotation':<10} {'Start':<11} {'End':<11} {'Cap'}")
-    print("-" * 124)
+          f"{'Day Budget':<12} {'Rotation':<10} {'Start':<11} {'End':<11} {'Cap':<10} {'Excl'}")
+    print("-" * 130)
     for c in campaigns:
         budget = c.get("budget") or {}
         cap = c.get("capping") or {}
@@ -235,7 +237,8 @@ def cmd_fenix_campaigns(args: argparse.Namespace) -> None:
               f"{_format_money(budget.get('dayBudget')):<12} "
               f"{c.get('adSelection') or '—':<10} "
               f"{(c.get('startDate') or '—')[:10]:<11} "
-              f"{(c.get('endDate') or '—')[:10]:<11} {cap_txt}")
+              f"{(c.get('endDate') or '—')[:10]:<11} {cap_txt:<10} "
+              f"{len(c.get('excludedUrls') or []) or '—'}")
 
 
 def cmd_fenix_groups(args: argparse.Namespace) -> None:
@@ -460,6 +463,16 @@ def _put_dates(body: dict, args: argparse.Namespace) -> None:
             body[key] = _date_value(raw, flag)
 
 
+def _campaign_info(campaign_id: int, attrs: tuple[str, ...] = ("id", "type")) -> dict:
+    """One campaign's attributes through the spec's `id` filter (see `_campaign_type`)."""
+    data = fenix.call("GET", "/sklik/campaigns/", {"id": campaign_id, "a": list(attrs)})
+    for c in data.get("items") or []:
+        if c.get("id") == campaign_id and c.get("type"):
+            return c
+    _fail_msg(f"Campaign {campaign_id} not found.", campaignId=campaign_id)
+    return {}  # unreachable, _fail_msg exits
+
+
 def _campaign_type(campaign_id: int) -> str:
     """The PATCH body needs the campaign's `type` (it selects the schema and
     cannot be changed), so look it up through the spec's `id` filter.
@@ -534,17 +547,47 @@ def cmd_fenix_campaign_update(args: argparse.Namespace) -> None:
         if capping:
             body["capping"] = capping
 
-    if args.no_excluded_urls:
-        if args.excluded_urls:
-            _fail_msg("--no-excluded-urls cannot be combined with --excluded-urls.")
-        body["excludedUrls"] = []
-    elif args.excluded_urls:
-        body["excludedUrls"] = args.excluded_urls   # replaces the whole list
+    add = getattr(args, "add_excluded_urls", None) or []
+    remove = getattr(args, "remove_excluded_urls", None) or []
+    excl_modes = sum(bool(x) for x in (args.no_excluded_urls, args.excluded_urls, add or remove))
+    if excl_modes > 1:
+        _fail_msg("Use one of --excluded-urls (replace), --no-excluded-urls (clear) or "
+                  "--add-excluded-urls / --remove-excluded-urls (edit the current list).")
+    touches_excl = excl_modes == 1
 
-    if not body:
+    if not body and not touches_excl:
         _fail_msg("No fields to update.")
 
-    campaign_type = args.type or _campaign_type(args.campaign_id)
+    # The PATCH replaces the whole excludedUrls list and the web UI's change history
+    # does not log it, so the current list is always read first and reported as
+    # `excludedUrlsBefore` — a replaced list cannot be recovered afterwards.
+    before: list | None = None
+    if touches_excl:
+        info = _campaign_info(args.campaign_id, ("id", "type", "excludedUrls"))
+        campaign_type = args.type or info["type"]
+        before = list(info.get("excludedUrls") or [])
+        if args.no_excluded_urls:
+            body["excludedUrls"] = []
+        elif args.excluded_urls:
+            body["excludedUrls"] = args.excluded_urls   # replaces the whole list
+        else:
+            gone = {u.strip().lower() for u in remove}
+            missing = [u for u in remove if u.strip().lower() not in {b.lower() for b in before}]
+            if missing:
+                print(f"NOTE: not in the current list, nothing to remove: {', '.join(missing)}",
+                      file=sys.stderr)
+            after = [u for u in before if u.lower() not in gone]
+            have = {u.lower() for u in after}
+            for u in add:
+                if u.strip().lower() not in have:
+                    after.append(u.strip())
+                    have.add(u.strip().lower())
+            if after == before:
+                _fail_msg("Excluded URLs already match — nothing to change.",
+                          campaignId=args.campaign_id, excludedUrls=before)
+            body["excludedUrls"] = after
+    else:
+        campaign_type = args.type or _campaign_type(args.campaign_id)
     if "capping" in body and campaign_type == "simple":
         _fail_msg("Campaigns of type 'simple' have no frequency cap in the API.")
     if "excludedUrls" in body and campaign_type == "social":
@@ -552,8 +595,14 @@ def cmd_fenix_campaign_update(args: argparse.Namespace) -> None:
     body = {"type": campaign_type, **body}
     fenix.call("PATCH", f"/sklik/campaigns/{args.campaign_id}/",
                {"dryRun": "true"} if args.dry_run else None, body=body)
-    _report_update(args, f"Campaign {args.campaign_id}", body,
-                   campaignId=args.campaign_id)
+    extra: dict = {"campaignId": args.campaign_id}
+    if before is not None:
+        extra["excludedUrlsBefore"] = before
+        if not args.json:
+            after = body["excludedUrls"]
+            print(f"Excluded URLs BEFORE ({len(before)}): {', '.join(before) or '—'}")
+            print(f"Excluded URLs AFTER  ({len(after)}): {', '.join(after) or '—'}")
+    _report_update(args, f"Campaign {args.campaign_id}", body, **extra)
 
 
 def _czk(value: str, flag: str) -> float:
