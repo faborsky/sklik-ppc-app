@@ -489,3 +489,12 @@ def cmd_retargeting_combinations_attached(args: argparse.Namespace) -> None:
     for r in rows:
         print(f"{r['combinationId'] or '':<12} {r['groupId'] or '':<12} "
               f"{(r['name'] or ''):<40} {r['status'] or ''}")
+
+
+def cmd_retargeting_attached_update(args: argparse.Namespace) -> None:
+    """Change CPC / CPM / status of an audience attached to a group
+    (retargeting.group.lists.update)."""
+    from sklik.commands.display_targeting import _bid_fields, _report_bid_update
+    item = {"listId": args.list_id, "groupId": args.group_id, **_bid_fields(args)}
+    data = _api_call("retargeting.group.lists.update", [[item]], getattr(args, "user_id", None))
+    _report_bid_update(args, f"Audience {args.list_id} in group {args.group_id}", item, data)

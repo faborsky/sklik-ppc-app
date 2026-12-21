@@ -14,7 +14,7 @@ import argparse
 import sys
 from datetime import datetime, timedelta
 
-from sklik.api import _api_call
+from sklik.api import _api_call, _fail_msg
 from sklik.formatting import _czk_to_halere, _halere_to_czk, _output_json
 from sklik.reports import _fetch_report, _fetch_listing_report
 
@@ -220,3 +220,52 @@ def cmd_targeting_restore(args: argparse.Namespace) -> None:
     else:
         kind = "exclusion" if args.negative else "targeting entry"
         print(f"{args.type} {kind} {args.id} restored.")
+
+
+def _bid_fields(args: argparse.Namespace) -> dict:
+    """cpc / cpt / status of an `*.update` item from the shared flags.
+
+    CZK → haléře; `--default-cpc` / `--default-cpm` send null, which the API
+    documents as "use the group default". Shared by `targeting-update`,
+    `placement-update` and `retargeting-attached-update`."""
+    item: dict = {}
+    if getattr(args, "cpc", None) is not None and getattr(args, "default_cpc", False):
+        _fail_msg("--cpc and --default-cpc exclude each other.")
+    if getattr(args, "cpm", None) is not None and getattr(args, "default_cpm", False):
+        _fail_msg("--cpm and --default-cpm exclude each other.")
+    if getattr(args, "cpc", None) is not None:
+        item["cpc"] = _czk_to_halere(args.cpc)
+    elif getattr(args, "default_cpc", False):
+        item["cpc"] = None
+    if getattr(args, "cpm", None) is not None:
+        item["cpt"] = _czk_to_halere(args.cpm)
+    elif getattr(args, "default_cpm", False):
+        item["cpt"] = None
+    if getattr(args, "status", None):
+        item["status"] = args.status
+    if not item:
+        _fail_msg("Nothing to change — give --cpc / --default-cpc, --cpm / --default-cpm or --status.")
+    return item
+
+
+def _report_bid_update(args: argparse.Namespace, label: str, item: dict, data: dict) -> None:
+    if args.json:
+        _output_json({"updated": True, "count": data.get("count"), "sent": item})
+        return
+    shown = {k: (_halere_to_czk(v) if k in ("cpc", "cpt") and v is not None else v)
+             for k, v in item.items() if k not in ("id", "listId", "groupId")
+             and not k.endswith("Id")}
+    print(f"{label} updated: " + ", ".join(
+        f"{'cpm' if k == 'cpt' else k}={'group default' if v is None else v}" for k, v in shown.items()))
+
+
+_UPDATE_ID_FIELD = {"interest": "interestId", "theme": "themeId", "intend": "intendId"}
+
+
+def cmd_targeting_update(args: argparse.Namespace) -> None:
+    """Change CPC / CPM / status of one positive targeting entry
+    (interests.update, themes.update, intends.update)."""
+    dim = _dim(args)
+    item = {_UPDATE_ID_FIELD[args.type]: args.id, **_bid_fields(args)}
+    data = _api_call(f"{dim['ns']}.update", [[item]], getattr(args, "user_id", None))
+    _report_bid_update(args, f"{args.type.capitalize()} {args.id}", item, data)

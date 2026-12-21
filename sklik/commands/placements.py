@@ -173,3 +173,12 @@ def cmd_placement_exclude_restore(args: argparse.Namespace) -> None:
         _output_json({"restored": True, "patternId": args.pattern_id})
     else:
         print(f"Excluded placement {args.pattern_id} restored (website excluded again).")
+
+
+def cmd_placement_update(args: argparse.Namespace) -> None:
+    """Change CPC / CPM / status of one placement pattern (patterns.update) —
+    before, the only way was remove + create."""
+    from sklik.commands.display_targeting import _bid_fields, _report_bid_update
+    item = {"id": args.pattern_id, **_bid_fields(args)}
+    data = _api_call("patterns.update", [[item]], getattr(args, "user_id", None))
+    _report_bid_update(args, f"Placement {args.pattern_id}", item, data)
