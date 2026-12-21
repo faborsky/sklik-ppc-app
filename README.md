@@ -366,6 +366,9 @@ Konverze = pojmenovaná definice cílové akce (nákup, registrace…) a její h
 | `retargeting-remove` | `--list-id`, `--confirm`, `--json` |
 | `retargeting-attach` | `--list-id`, `--group-id`, `--json`. Napojí publikum na sestavu jako cílení |
 | `retargeting-detach` | `--list-id`, `--group-id`, `--confirm`, `--json` |
+| `lookalike-update` | `--list-id`, `--name`, `--description`, `--status active\|suspend`, `--accuracy low\|medium\|high`, `--source-list-id`, `--json` |
+| `lookalike-remove` | `--list-id "1,2"`, `--confirm`, `--json`. Smazání jde vrátit přes `lookalike-restore` |
+| `lookalike-restore` | `--list-id "1,2"`, `--json` |
 | `retargeting-attached` | `--group-id` (bez něj všechny sestavy), `--json`. Co je kde napojené |
 | `retargeting-exclude` | `--list-id`, `--campaign-id` **nebo** `--group-id`, `--json`. Vyloučí publikum (negativní retargeting) |
 | `retargeting-exclude-remove` | `--list-id`, `--campaign-id`/`--group-id`, `--confirm`, `--json` |

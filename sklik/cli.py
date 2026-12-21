@@ -49,6 +49,7 @@ from sklik.commands.retargeting import (
     cmd_retargeting, cmd_retargeting_create, cmd_retargeting_update, cmd_retargeting_remove,
     cmd_retargeting_attach, cmd_retargeting_detach, cmd_retargeting_attached,
     cmd_retargeting_exclude, cmd_retargeting_exclude_remove, cmd_retargeting_excluded,
+    cmd_lookalike_update, cmd_lookalike_remove, cmd_lookalike_restore,
 )
 from sklik.commands.retargeting import (
     cmd_retargeting_combinations, cmd_retargeting_combination_create,
@@ -774,6 +775,26 @@ def main() -> None:
     p.add_argument("--group-id", type=int, required=True, help="Group ID")
     p.add_argument("--json", **json_kwargs)
 
+    # --- lookalike audiences: update / remove / restore ---
+    p = subparsers.add_parser("lookalike-update",
+                              help="Update a lookalike audience: name, status, accuracy, source list")
+    p.add_argument("--list-id", type=int, required=True, help="Lookalike list ID")
+    p.add_argument("--name", help="New name")
+    p.add_argument("--description", help="New description")
+    p.add_argument("--status", choices=["active", "suspend"], help="Status")
+    p.add_argument("--accuracy", choices=["low", "medium", "high"], help="Modelling accuracy")
+    p.add_argument("--source-list-id", type=int, help="New source retargeting list")
+    p.add_argument("--json", **json_kwargs)
+
+    p = subparsers.add_parser("lookalike-remove", help="Remove lookalike audiences (restorable)")
+    p.add_argument("--list-id", required=True, help="Lookalike list ID(s), comma-separated")
+    p.add_argument("--confirm", action="store_true", help="Required for removal")
+    p.add_argument("--json", **json_kwargs)
+
+    p = subparsers.add_parser("lookalike-restore", help="Restore removed lookalike audiences")
+    p.add_argument("--list-id", required=True, help="Lookalike list ID(s), comma-separated")
+    p.add_argument("--json", **json_kwargs)
+
     # --- retargeting-detach ---
     p = subparsers.add_parser(
         "retargeting-detach", help="Detach an audience list from an ad group")
@@ -1392,6 +1413,9 @@ def main() -> None:
         "callouts-assigned": cmd_callouts_assigned,
         "retargeting-attach": cmd_retargeting_attach,
         "retargeting-detach": cmd_retargeting_detach,
+        "lookalike-update": cmd_lookalike_update,
+        "lookalike-remove": cmd_lookalike_remove,
+        "lookalike-restore": cmd_lookalike_restore,
         "retargeting-attached": cmd_retargeting_attached,
         "retargeting-exclude": cmd_retargeting_exclude,
         "retargeting-exclude-remove": cmd_retargeting_exclude_remove,
