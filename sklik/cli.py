@@ -10,6 +10,7 @@ from sklik import __version__
 from sklik.commands.account import (
     cmd_account, cmd_api_limits, cmd_pulse,
     cmd_credit, cmd_regions, cmd_autotagging, cmd_autotagging_update,
+    cmd_account_stats,
 )
 from sklik.commands.campaigns import (
     cmd_campaigns, cmd_campaign_create, cmd_campaign_update,
@@ -35,6 +36,7 @@ from sklik.commands.sitelinks import (
     cmd_sitelink_update, cmd_sitelink_assign, cmd_sitelinks_assigned,
     cmd_callouts, cmd_callout_create, cmd_callout_remove,
     cmd_callout_assign, cmd_callouts_assigned,
+    cmd_sitelink_stats,
 )
 from sklik.commands.conversions import (
     cmd_conversions, cmd_conversion_types, cmd_conversion_create,
@@ -49,6 +51,7 @@ from sklik.commands.retargeting import (
     cmd_retargeting, cmd_retargeting_create, cmd_retargeting_update, cmd_retargeting_remove,
     cmd_retargeting_attach, cmd_retargeting_detach, cmd_retargeting_attached,
     cmd_retargeting_exclude, cmd_retargeting_exclude_remove, cmd_retargeting_excluded,
+    cmd_retargeting_stats,
 )
 from sklik.commands.retargeting import (
     cmd_retargeting_combinations, cmd_retargeting_combination_create,
@@ -1052,6 +1055,43 @@ def main() -> None:
     p = subparsers.add_parser("credit", help="Show wallet credit (CZK)")
     p.add_argument("--json", **json_kwargs)
 
+    # --- account-stats ---
+    p = subparsers.add_parser("account-stats",
+                              help="Whole-account stats in one call (client.stats), Zboží included")
+    p.add_argument("--date-from", help="Start date YYYY-MM-DD (default: 30 days ending yesterday)")
+    p.add_argument("--date-to", help="End date YYYY-MM-DD (default: yesterday)")
+    p.add_argument("--granularity", choices=STAT_GRANULARITIES, default="total",
+                   help="Split stats by period (default: total)")
+    p.add_argument("--no-zbozi", action="store_true", help="Leave out Seznam Nákupy (Zboží)")
+    p.add_argument("--no-fulltext", action="store_true", help="Leave out search")
+    p.add_argument("--no-context", action="store_true", help="Leave out the content network")
+    p.add_argument("--by-conversion", action="store_true", help="Split by conversion")
+    p.add_argument("--json", **json_kwargs)
+
+    # --- retargeting-stats ---
+    p = subparsers.add_parser("retargeting-stats",
+                              help="Performance per audience attached to groups (retargeting report)")
+    p.add_argument("--campaign-id", type=int, help="Filter by campaign ID")
+    p.add_argument("--group-id", type=int, help="Filter by group ID")
+    p.add_argument("--with-zero", action="store_true", help="Also rows without impressions")
+    p.add_argument("--date-from", help="Start date YYYY-MM-DD (default: 30 days ending yesterday)")
+    p.add_argument("--date-to", help="End date YYYY-MM-DD (default: yesterday)")
+    p.add_argument("--granularity", choices=STAT_GRANULARITIES, default="total",
+                   help="Split stats by period (default: total)")
+    p.add_argument("--json", **json_kwargs)
+
+    # --- sitelink-stats ---
+    p = subparsers.add_parser("sitelink-stats",
+                              help="Performance per sitelink / callout (sitelinks report)")
+    p.add_argument("--campaign-id", type=int, help="Filter by campaign ID")
+    p.add_argument("--group-id", type=int, help="Filter by group ID (group-level assignments)")
+    p.add_argument("--with-zero", action="store_true", help="Also rows without impressions")
+    p.add_argument("--date-from", help="Start date YYYY-MM-DD (default: 30 days ending yesterday)")
+    p.add_argument("--date-to", help="End date YYYY-MM-DD (default: yesterday)")
+    p.add_argument("--granularity", choices=STAT_GRANULARITIES, default="total",
+                   help="Split stats by period (default: total)")
+    p.add_argument("--json", **json_kwargs)
+
     # --- regions ---
     p = subparsers.add_parser(
         "regions", help="List predefined region IDs for --regions targeting")
@@ -1421,6 +1461,9 @@ def main() -> None:
         "budget-remove": cmd_budget_remove,
         "credit": cmd_credit,
         "regions": cmd_regions,
+        "account-stats": cmd_account_stats,
+        "retargeting-stats": cmd_retargeting_stats,
+        "sitelink-stats": cmd_sitelink_stats,
         "autotagging": cmd_autotagging,
         "autotagging-update": cmd_autotagging_update,
         "feed-status": cmd_feed_status,

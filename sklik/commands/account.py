@@ -423,3 +423,55 @@ def cmd_autotagging_update(args: argparse.Namespace) -> None:
         _output_json({"updated": True, "autotagging": merged})
     else:
         print("Autotagging updated.")
+
+
+# client.stats money fields — ALL in haléře, conversionValue included (unlike
+# the report column, which is CZK). Verified live 2026-12-21: with includeZbozi
+# the totals equal pulse to the koruna (49 298 Kč cost, 244 330 Kč value).
+_CLIENT_STATS_MONEY = ("cpc", "price", "conversionAvgPrice", "conversionValue",
+                       "conversionAvgValue", "transactionAvgPrice", "transactionAvgValue")
+
+
+def cmd_account_stats(args: argparse.Namespace) -> None:
+    """Whole-account statistics in one call (client.stats): search + content and,
+    unless --no-zbozi, Seznam Nákupy (Zboží). `ctr` and `conversionRatio` are
+    percent here, `conversionValueRatio` is value ÷ cost (ROAS)."""
+    from sklik.reports import _window
+    date_from, date_to = _window(args)
+    params: dict = {"dateFrom": date_from, "dateTo": date_to,
+                    "granularity": getattr(args, "granularity", "total"),
+                    "includeZbozi": not args.no_zbozi}
+    if args.no_fulltext:
+        params["includeFulltext"] = False
+    if args.no_context:
+        params["includeContext"] = False
+    if args.by_conversion:
+        params["splitByConversions"] = True
+    data = _api_call("client.stats", [params], getattr(args, "user_id", None))
+    rows = data.get("report") or []
+    for r in rows:
+        for k in _CLIENT_STATS_MONEY:
+            if isinstance(r.get(k), (int, float)):
+                r[k] = round(r[k] / 100, 2)
+        for c in r.get("conversionList") or []:
+            for k in ("price", "conversionValue", "conversionAvgValue"):
+                if isinstance(c.get(k), (int, float)):
+                    c[k] = round(c[k] / 100, 2)
+        cost, value = r.get("price") or 0, r.get("conversionValue") or 0
+        r["pnoPct"] = round(cost / value * 100, 2) if value else None
+    if args.json:
+        _output_json({"from": date_from, "to": date_to, "includeZbozi": not args.no_zbozi,
+                      "report": rows})
+        return
+    scope = "search + content" + ("" if args.no_zbozi else " + Zboží")
+    print(f"Account stats ({date_from} — {date_to}, {scope}):")
+    for r in rows:
+        d = str(r.get("date") or "")[:8]
+        day = f"{d[:4]}-{d[4:6]}-{d[6:8]}" if len(d) == 8 and d.isdigit() else d
+        print(f"  {day}  cost {r.get('price')} Kč  clicks {r.get('clicks')}  "
+              f"impr {r.get('impressions')}  CTR {r.get('ctr')} %  conv {r.get('conversions')}  "
+              f"value {r.get('conversionValue')} Kč  PNO {r.get('pnoPct') if r.get('pnoPct') is not None else '—'} %")
+        for c in r.get("conversionList") or []:
+            # live 2026-12-21: client.stats sends name/type null — only the id is reliable
+            print(f"      conversion {c.get('name') or c.get('id')}: conv {c.get('conversions')}, "
+                  f"value {c.get('conversionValue')} Kč")

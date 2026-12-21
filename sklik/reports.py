@@ -145,3 +145,20 @@ def _fetch_listing_report(
 
     return _read_report_rows(entity, report_id, total_count,
                              {"displayColumns": display_columns}, limit, user_id)
+
+
+def _window(args) -> tuple[str, str]:
+    """--date-from / --date-to, default the last 30 days ending yesterday."""
+    from datetime import datetime, timedelta
+    date_to = getattr(args, "date_to", None) or (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+    date_from = getattr(args, "date_from", None) or (
+        datetime.strptime(date_to, "%Y-%m-%d") - timedelta(days=29)).strftime("%Y-%m-%d")
+    return date_from, date_to
+
+
+def _nested(r: dict, key: str):
+    """`group.id` from a report row, whether nested or flat."""
+    head, _, tail = key.partition(".")
+    if tail and isinstance(r.get(head), dict):
+        return r[head].get(tail)
+    return r.get(key)

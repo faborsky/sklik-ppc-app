@@ -2,6 +2,15 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
+## [Nevydáno] — statistiky účtu, publik a sitelinků
+
+Přispěl grunapavel-dev.
+
+- **NOVÉ: `account-stats`**: statistiky celého účtu jedním voláním (`client.stats`), výchozí včetně Zboží. Ověřeno živě: součty sedí s `pulse` na korunu. Volitelně bez Zboží, vyhledávání nebo obsahu a rozpad podle konverzí.
+- **NOVÉ: `retargeting-stats`**: výkon publik napojených na sestavy (náklady, prokliky, konverze, hodnota).
+- **NOVÉ: `sitelink-stats`**: výkon sitelinků a popisků po přiřazeních ke kampaním a sestavám.
+- Pozor na jednotky u `client.stats`: všechny peníze jsou tam v haléřích včetně hodnoty konverzí a `ctr` je v procentech. CLI je převádí na Kč.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).
