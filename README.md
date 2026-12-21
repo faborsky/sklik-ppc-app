@@ -342,6 +342,7 @@ Konverze = pojmenovaná definice cílové akce (nákup, registrace…) a její h
 | Příkaz | Klíčové přepínače |
 |--------|-------------------|
 | `sem-status` | `--json`. Je SEM aktivní a od kdy |
+| `sem-ids` | `--json`. Veřejné SEM ID účtu a obchodů. Soukromé SEM ID (pro měření ze serveru) je tajné, appka jen řekne, že existuje |
 | `sem-conversions` | `--include-deleted`, `--json`. Konverze s událostí a podmínkami |
 | `sem-conversion-create` | `--name`, `--event` (Purchase, AddToCart, InitiateCheckout…), `--value` (Kč, výchozí 0), `--description`, `--condition KLÍČ:TYP:HODNOTA` (opakovatelné), `--conditions-json`, `--dry-run`, `--json` |
 | `sem-conversion-update` | `--conversion-id`, `--name`, `--description`, `--value`, `--condition` (nahradí podmínky), `--conditions-json`, `--dry-run`, `--json` |
@@ -472,6 +473,8 @@ Seznam Nákupy (dřív Zboží.cz): feed, diagnostika položek, modifikátory na
 | `nakupy-campaigns` | `--premise-id`, `--json`. Nákupní kampaně + modifikátory nabídek (web / zařízení / typ aukce) |
 | `nakupy-stats` | `--date-from`, `--date-to`, `--split "webType,deviceType,productType,conversionId"`, `--by-category`, `--granularity`, `--premise-id`, `--json` |
 | `shop-items` | `--premise-id`, `--all`, `--limit`, `--unpaired`/`--paired`, `--item-id "A,B"`, `--product-detail` (pozice v aukci + potřebná CPC), `--search-info`, `--json` |
+| `nakupy-categories` | `--premise-id`, `--search TEXT`, `--depth N`, `--category-id` (detail) + `--parameters`, `--json`. Strom kategorií Seznam Nákupů (cesta se hodí pro produktové skupiny `Product type='…'`) |
+| `nakupy-products` | `--premise-id`, `--product-id` (1-10 ID), `--json`. Detail produktu (karty) na Zboží.cz: ceny, počet obchodů, nabídky |
 
 **Dvě konvence se tu liší od zbytku appky:**
 
@@ -494,10 +497,12 @@ Token potřebuje úroveň přístupu **`rw`** pro zápis (volí se při generov�
 | `fenix-me` | `--json`. Za koho token jedná a jaká má oprávnění (scopes) |
 | `fenix-credit` | `--json`. Kredit účtu v Kč; u klienta agentury limit od agentury |
 | `fenix-accounts` | `--json`. Účty dostupné tokenu (ID pro `--user-id`, úroveň přístupu) |
-| `fenix-campaigns` | `--status active\|suspend`, `--json` |
-| `fenix-groups` | `--campaign-id`, `--json` |
-| `fenix-ads` | `--campaign-id`, `--group-id`, `--json` |
+| `fenix-campaigns` | `--status active\|suspend`, `--json`. `--stats-from`, `--stats-to`, `--where ATTR:OP:VALUE` (opakovatelné, op gt/ge/lt/le; peníze v Kč, `pno` a `ctr` jako 0-1): filtr podle výkonu přímo v API a tabulka statistik (náklady, prokliky, konverze, hodnota, PNO) |
+| `fenix-groups` | `--campaign-id`, `--json`. `--stats-from`, `--stats-to`, `--where ATTR:OP:VALUE` (opakovatelné, op gt/ge/lt/le; peníze v Kč, `pno` a `ctr` jako 0-1): filtr podle výkonu přímo v API a tabulka statistik (náklady, prokliky, konverze, hodnota, PNO) |
+| `fenix-ads` | `--campaign-id`, `--group-id`, `--json`. `--stats-from`, `--stats-to`, `--where ATTR:OP:VALUE` (opakovatelné, op gt/ge/lt/le; peníze v Kč, `pno` a `ctr` jako 0-1): filtr podle výkonu přímo v API a tabulka statistik (náklady, prokliky, konverze, hodnota, PNO) |
 | `fenix-negatives` | `--campaign-id`, `--group-id` (bez něj = úroveň kampaně), `--json` |
+| `fenix-sitelinks-account` | `--json`. Sitelinky a popisky přiřazené k celému účtu (DRAK úroveň účtu nemá) |
+| `fenix-sitelinks-account-set` | `--ids` (nahradí sadu) nebo `--add` / `--remove` (upraví současnou) nebo `--clear`, `--dry-run`, `--confirm`, `--json`. Nejdřív přečte současnou sadu a ukáže PŘED a PO. Bez `--confirm` jen náhled |
 | `fenix-campaign-create` | `--name`, `--day-budget` (Kč), `--type fulltext\|context\|product`, `--status` (výchozí `suspend`), `--ad-selection`, `--dry-run`, `--json` |
 | `fenix-group-create` | `--campaign-id`, `--name`, `--cpc` nebo `--cpm` (Kč), `--status`, `--dry-run`, `--json` |
 | `fenix-ad-create` | `--campaign-id`, `--group-id`, `--headline1`, `--headline2`, `--headline3`, `--description1` (alias `--description`), `--description2`, `--final-url`, `--path1`, `--path2`, `--mobile-final-url`, `--tracking-template`, `--dry-run`, `--json`. Inzerát vzniká vždy aktivní, `status` API při zakládání odmítá |

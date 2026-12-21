@@ -193,3 +193,25 @@ def cmd_sem_conversion_remove(args: argparse.Namespace) -> None:
         _output_json({verb: True, "conversionId": args.conversion_id})
     else:
         print(f"SEM conversion {args.conversion_id} {verb}.")
+
+
+def cmd_sem_ids(args: argparse.Namespace) -> None:
+    """SEM IDs of the account and its shops (GET /sklik/event-measurement/sem-id/).
+
+    Only the PUBLIC SEM ID (the one in the measurement code on the web) is shown.
+    The private SEM ID authorises server-to-server measurement — it is a secret,
+    so the CLI only says whether one exists and never prints it."""
+    data = fenix.call("GET", "/sklik/event-measurement/sem-id/")
+    rows = [{"publicSemId": r.get("publicSemId"), "hasPrivateSemId": bool(r.get("privateSemId")),
+             "premiseId": r.get("premiseId"), "premiseName": r.get("premiseName")}
+            for r in (data.get("items") or [])]
+    if args.json:
+        _output_json(rows)
+        return
+    if not rows:
+        print("No SEM ID (SEM not activated?).")
+        return
+    for r in rows:
+        scope = f"shop {r['premiseId']} {r['premiseName'] or ''}" if r["premiseId"] else "account"
+        print(f"  {scope:<40} public SEM ID {r['publicSemId']}  "
+              f"(private: {'set, not shown' if r['hasPrivateSemId'] else '—'})")

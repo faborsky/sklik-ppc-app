@@ -44,6 +44,7 @@ from sklik.commands.sem import (
     SEM_EVENTS,
     cmd_sem_status, cmd_sem_conversions, cmd_sem_conversion_create,
     cmd_sem_conversion_update, cmd_sem_conversion_remove,
+    cmd_sem_ids,
 )
 from sklik.commands.retargeting import (
     cmd_retargeting, cmd_retargeting_create, cmd_retargeting_update, cmd_retargeting_remove,
@@ -75,6 +76,8 @@ from sklik.commands.budgets import (
 from sklik.commands.nakupy import (
     cmd_feed_status, cmd_feed_diagnostics, cmd_nakupy_campaigns,
     cmd_nakupy_stats, cmd_shop_items,
+    cmd_nakupy_categories,
+    cmd_nakupy_products,
 )
 from sklik.commands.fenix_sklik import (
     cmd_fenix_me, cmd_fenix_credit, cmd_fenix_accounts,
@@ -82,6 +85,8 @@ from sklik.commands.fenix_sklik import (
     cmd_fenix_campaign_create, cmd_fenix_group_create, cmd_fenix_ad_create,
     cmd_fenix_negative_add, cmd_fenix_negative_remove,
     cmd_fenix_campaign_update, cmd_fenix_ad_update,
+    cmd_fenix_sitelinks_account,
+    cmd_fenix_sitelinks_account_set,
 )
 import sklik.fenix as fenix
 from sklik.reports import STAT_GRANULARITIES
@@ -165,6 +170,8 @@ _FENIX_COMMANDS = frozenset({
     "fenix-campaign-update", "fenix-ad-update",
     "sem-status", "sem-conversions", "sem-conversion-create",
     "sem-conversion-update", "sem-conversion-remove",
+    "fenix-sitelinks-account", "fenix-sitelinks-account-set",
+    "nakupy-categories", "nakupy-products", "sem-ids",
 })
 
 
@@ -689,6 +696,37 @@ def main() -> None:
     p.add_argument("--confirm", action="store_true", help="Required for deletion")
     p.add_argument("--json", **json_kwargs)
 
+    p = subparsers.add_parser("fenix-sitelinks-account",
+                              help="Sitelinks/callouts assigned to the whole account (Fénix; DRAK can't)")
+    p.add_argument("--json", **json_kwargs)
+
+    p = subparsers.add_parser("fenix-sitelinks-account-set",
+                              help="Set the account-level sitelinks (replaces the set; preview unless --confirm)")
+    p.add_argument("--ids", help="New complete set: sitelink/callout IDs, comma-separated")
+    p.add_argument("--add", help="IDs to add to the current set")
+    p.add_argument("--remove", help="IDs to remove from the current set")
+    p.add_argument("--clear", action="store_true", help="Remove every account-level sitelink")
+    p.add_argument("--dry-run", action="store_true", help="Preview only (the PUT has no server dry run)")
+    p.add_argument("--confirm", action="store_true", help="Required for the real write")
+    p.add_argument("--json", **json_kwargs)
+
+    p = subparsers.add_parser("nakupy-categories",
+                              help="Seznam Nákupy category tree, or one category's detail [Fénix]")
+    p.add_argument("--premise-id", type=int, help="Shop (premise) ID")
+    p.add_argument("--category-id", type=int, help="Detail of this category instead of the tree")
+    p.add_argument("--parameters", action="store_true", help="With --category-id: its product parameters")
+    p.add_argument("--search", help="Only tree branches whose path contains this text")
+    p.add_argument("--depth", type=int, default=99, help="Max tree depth to print")
+    p.add_argument("--json", **json_kwargs)
+
+    p = subparsers.add_parser("nakupy-products", help="Product (catalogue card) detail on Zboží.cz [Fénix]")
+    p.add_argument("--premise-id", type=int, help="Shop (premise) ID")
+    p.add_argument("--product-id", required=True, help="1-10 product IDs, comma-separated")
+    p.add_argument("--json", **json_kwargs)
+
+    p = subparsers.add_parser("sem-ids", help="SEM IDs of the account and its shops (private ID never shown) [Fénix]")
+    p.add_argument("--json", **json_kwargs)
+
     # --- SEM (API Fénix; needs SKLIK_FENIX_REFRESH_TOKEN[_NAME] in .env) ---
     p = subparsers.add_parser(
         "sem-status", help="Is SEM (Seznam Event Measurement) activated? (Fénix)")
@@ -1159,16 +1197,28 @@ def main() -> None:
     p = subparsers.add_parser(
         "fenix-campaigns", help="List campaigns (Fénix; --json = raw payload, money in haléře)")
     p.add_argument("--status", choices=["active", "suspend"], help="Filter by status")
+    p.add_argument("--stats-from", help="Add statistics from YYYY-MM-DD (default with --where: 30 days to yesterday)")
+    p.add_argument("--stats-to", help="Statistics up to YYYY-MM-DD (default: yesterday)")
+    p.add_argument("--where", action="append", metavar="ATTR:OP:VALUE",
+                   help="Server-side filter, repeatable: e.g. pno:lt:0.15, clicks:gt:100, totalMoney:gt:1000 (money in CZK)")
     p.add_argument("--json", **json_kwargs)
 
     p = subparsers.add_parser(
         "fenix-groups", help="List a campaign's ad groups (Fénix; --json money in haléře)")
     p.add_argument("--campaign-id", type=int, required=True, help="Campaign ID")
+    p.add_argument("--stats-from", help="Add statistics from YYYY-MM-DD (default with --where: 30 days to yesterday)")
+    p.add_argument("--stats-to", help="Statistics up to YYYY-MM-DD (default: yesterday)")
+    p.add_argument("--where", action="append", metavar="ATTR:OP:VALUE",
+                   help="Server-side filter, repeatable: e.g. pno:lt:0.15, clicks:gt:100, totalMoney:gt:1000 (money in CZK)")
     p.add_argument("--json", **json_kwargs)
 
     p = subparsers.add_parser("fenix-ads", help="List a group's ads (Fénix)")
     p.add_argument("--campaign-id", type=int, required=True, help="Campaign ID")
     p.add_argument("--group-id", type=int, required=True, help="Group ID")
+    p.add_argument("--stats-from", help="Add statistics from YYYY-MM-DD (default with --where: 30 days to yesterday)")
+    p.add_argument("--stats-to", help="Statistics up to YYYY-MM-DD (default: yesterday)")
+    p.add_argument("--where", action="append", metavar="ATTR:OP:VALUE",
+                   help="Server-side filter, repeatable: e.g. pno:lt:0.15, clicks:gt:100, totalMoney:gt:1000 (money in CZK)")
     p.add_argument("--json", **json_kwargs)
 
     p = subparsers.add_parser(
@@ -1361,6 +1411,11 @@ def main() -> None:
         "conversion-update": cmd_conversion_update,
         "conversion-remove": cmd_conversion_remove,
         "sem-status": cmd_sem_status,
+        "sem-ids": cmd_sem_ids,
+        "fenix-sitelinks-account": cmd_fenix_sitelinks_account,
+        "fenix-sitelinks-account-set": cmd_fenix_sitelinks_account_set,
+        "nakupy-categories": cmd_nakupy_categories,
+        "nakupy-products": cmd_nakupy_products,
         "sem-conversions": cmd_sem_conversions,
         "sem-conversion-create": cmd_sem_conversion_create,
         "sem-conversion-update": cmd_sem_conversion_update,
