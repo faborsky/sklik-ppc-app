@@ -48,6 +48,29 @@ class TestCampaignDryRun(unittest.TestCase):
             run(campaigns.cmd_campaign_create, ns(dry_run=False, **CREATE))
         self.assertEqual(call.call_args.args[0], "campaigns.create")
 
+    def test_status_only_update_sends_nothing_and_says_so(self):
+        upd = dict(UPDATE, day_budget=None, status="suspend")
+        with mock.patch.object(campaigns, "_lookup_campaign_type", return_value="context"), \
+                mock.patch.object(campaigns, "_api_call") as call:
+            out, code = run(campaigns.cmd_campaign_update, ns(dry_run=True, **upd))
+        self.assertIsNone(code)
+        call.assert_not_called()
+        self.assertEqual(json.loads(out)["notChecked"], {"status": "suspend"})
+
+    def test_status_is_left_out_of_the_check(self):
+        upd = dict(UPDATE, status="suspend")
+        with mock.patch.object(campaigns, "_lookup_campaign_type", return_value="context"), \
+                mock.patch.object(campaigns, "_api_call", return_value={"status": 200}) as call:
+            out, _ = run(campaigns.cmd_campaign_update, ns(dry_run=True, **upd))
+        self.assertEqual(call.call_args.args[1][0][0],
+                         {"id": 5, "type": "context", "dayBudget": 5000})
+        self.assertEqual(json.loads(out)["notChecked"], {"status": "suspend"})
+
+    def test_create_with_status_checks_without_it(self):
+        with mock.patch.object(campaigns, "_api_call", return_value={"status": 200}) as call:
+            run(campaigns.cmd_campaign_create, ns(dry_run=True, **dict(CREATE, status="suspend")))
+        self.assertNotIn("status", call.call_args.args[1][0][0])
+
 
 if __name__ == "__main__":
     unittest.main()
