@@ -366,6 +366,7 @@ Konverze = pojmenovaná definice cílové akce (nákup, registrace…) a její h
 | `retargeting-remove` | `--list-id`, `--confirm`, `--json` |
 | `retargeting-attach` | `--list-id`, `--group-id`, `--json`. Napojí publikum na sestavu jako cílení |
 | `retargeting-detach` | `--list-id`, `--group-id`, `--confirm`, `--json` |
+| `retargeting-attached-update` | `--list-id`, `--group-id`, `--cpc` / `--default-cpc` (výchozí CPC sestavy), `--cpm` / `--default-cpm`, `--status active\|suspend`, `--json`. CPC, CPM a stav publika napojeného na sestavu |
 | `retargeting-attached` | `--group-id` (bez něj všechny sestavy), `--json`. Co je kde napojené |
 | `retargeting-exclude` | `--list-id`, `--campaign-id` **nebo** `--group-id`, `--json`. Vyloučí publikum (negativní retargeting) |
 | `retargeting-exclude-remove` | `--list-id`, `--campaign-id`/`--group-id`, `--confirm`, `--json` |
@@ -416,6 +417,7 @@ Cílení obsahových sestav na konkrétní weby (v Skliku „umístění“). Vz
 | `placements` | `--group-id`, `--json` |
 | `placement-create` | `--group-id`, `--pattern "forbes.cz"`, `--cpc` (CZK, volitelně přebije CPC sestavy), `--status`, `--json` |
 | `placement-remove` | `--pattern-id`, `--confirm`, `--json` |
+| `placement-update` | `--pattern-id`, `--cpc` / `--default-cpc` (výchozí CPC sestavy), `--cpm` / `--default-cpm`, `--status active\|suspend`, `--json`. Změní CPC, CPM nebo stav umístění bez smazání a nového založení |
 | `placements-excluded` | `--group-id`, `--json`. Výpis vyloučených webů |
 | `placement-exclude` | `--group-id`, `--pattern "spamweb.cz"`, `--json`. Vyloučí web ze sestavy |
 | `placement-exclude-remove` | `--pattern-id`, `--confirm`, `--json` |
@@ -436,6 +438,7 @@ Tři dimenze cílení obsahových sestav nad rámec umístění a publik: **záj
 | `targeting-exclude` | `--type`, `--group-id`, `--category-id`, `--json`. Vyloučí kategorii |
 | `targeting-remove` | `--type`, `--id`, `--negative`, `--confirm`, `--json` |
 | `targeting-restore` | `--type`, `--id`, `--negative`, `--json`. Obnoví smazané cílení |
+| `targeting-update` | `--type interest\|theme\|intend`, `--id`, `--cpc` / `--default-cpc` (výchozí CPC sestavy), `--cpm` / `--default-cpm`, `--status active\|suspend`, `--json`. CPC, CPM a stav položky cílení |
 
 > Mazání je **soft-delete**: opětovné přidání stejné kategorie po smazání vrací `409 entity_already_exists`, použij `targeting-restore` se starým ID (CLI výpisy smazané položky skrývají, ID najdeš v původním výstupu `targeting-add`/`targeting-remove`).
 

@@ -2,6 +2,13 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
+## [Nevydáno] — CPC a stav umístění, cílení a publik bez mazání
+
+Přispěl grunapavel-dev.
+
+- **NOVÉ: `placement-update`, `targeting-update` (`--type interest|theme|intend`) a `retargeting-attached-update`** mění CPC, CPM a stav (aktivní / pozastaveno) umístění, položky cílení a publika napojeného na sestavu. Dřív to šlo jen smazat a založit znovu, a to u cílení naráží na `409 entity_already_exists`. `--default-cpc` / `--default-cpm` vrátí výchozí hodnotu sestavy.
+- Ověřeno živě na pozastavené testovací sestavě. Všechny tři úpravy prošly a čtení je potvrdilo, test je uklizený.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).
