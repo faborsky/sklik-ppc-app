@@ -25,6 +25,7 @@ endpoint keeps DRAK conventions while the rest of Fénix does not:
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 import urllib.parse
@@ -347,3 +348,56 @@ def cmd_shop_items(args: argparse.Namespace) -> None:
     if not args.all and total is not None and total > len(items):
         print(f"NOTE: showing {len(items)} of {total} items — add --all to page "
               "through the whole feed.", file=sys.stderr)
+
+
+# ---------------------------------------------------------------------------
+# Categories and products of Seznam Nákupy (read-only reference data)
+# ---------------------------------------------------------------------------
+
+def cmd_nakupy_categories(args: argparse.Namespace) -> None:
+    """Category tree of Seznam Nákupy (GET /nakupy/categories/tree), or one
+    category in detail with --category-id (GET /nakupy/categories/, --parameters
+    adds its product parameters). Category paths are what the product-group
+    syntax `Product type='…'` in the web UI matches."""
+    premise = fenix.resolve_premise(args.premise_id)
+    if args.category_id:
+        params: dict = {"premiseId": premise, "categoryId": args.category_id}
+        if args.parameters:
+            params["showParameters"] = "true"
+        data = fenix.call("GET", "/nakupy/categories/", params)
+        _output_json(data.get("items") or data) if args.json else print(json.dumps(
+            data.get("items") or data, ensure_ascii=False, indent=2))
+        return
+    items = fenix.call("GET", "/nakupy/categories/tree", {"premiseId": premise}).get("items") or []
+    if args.json:
+        _output_json(items)
+        return
+    needle = (args.search or "").lower()
+
+    def walk(nodes, path, depth):
+        for n in nodes:
+            full = path + [n.get("name") or ""]
+            if depth < args.depth and (not needle or needle in " | ".join(full).lower()):
+                print(f"{'  ' * depth}{n.get('categoryId'):>7}  {n.get('name')}"
+                      + (f"   [{' | '.join(full)}]" if needle else ""))
+            walk(n.get("children") or [], full, depth + 1)
+    walk(items, [], 0)
+
+
+def cmd_nakupy_products(args: argparse.Namespace) -> None:
+    """Product detail on Zboží.cz (GET /nakupy/products/, at most 10 IDs) —
+    the PRODUCT (catalogue card) behind paired shop items, by productId."""
+    ids = [s.strip() for s in args.product_id.split(",") if s.strip()]
+    if not ids or len(ids) > 10:
+        _fail_msg("--product-id takes 1-10 product IDs (comma-separated).")
+    premise = fenix.resolve_premise(args.premise_id)
+    data = fenix.call("GET", "/nakupy/products/", {"premiseId": premise, "productId": ids})
+    items = data.get("items") or []
+    if args.json:
+        _output_json({"items": items, "meta": data.get("meta")})
+        return
+    for p in items:
+        print(json.dumps(p, ensure_ascii=False, indent=2))
+    missing = [i for i in ids if i not in {str(p.get("productId") or p.get("id")) for p in items}]
+    if missing:
+        print(f"NOTE: no detail for {', '.join(missing)} (206 = partial answer).", file=sys.stderr)

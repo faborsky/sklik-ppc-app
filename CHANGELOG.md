@@ -2,6 +2,16 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
+## [Nevydáno] — Fénix 1.51-1.58: filtr podle výkonu, sitelinky účtu, kategorie a produkty Nákupů, SEM ID
+
+Přispěl grunapavel-dev.
+
+- **NOVÉ: `--stats-from`, `--stats-to` a `--where` u `fenix-campaigns`, `fenix-groups` a `fenix-ads`**: statistiky přímo ve výpisu a filtr podle výkonu na straně API, např. `--where "pno:lt:0.15" --where "totalMoney:gt:1000"`. Částky se zadávají v Kč, appka je převede na haléře, ve kterých API filtruje.
+- **NOVÉ: `fenix-sitelinks-account` a `fenix-sitelinks-account-set`**: sitelinky a popisky na úrovni celého účtu (DRAK je nemá). Zápis nahrazuje celou sadu, proto se nejdřív načte stav PŘED a bez `--confirm` jde jen o náhled.
+- **NOVÉ: `nakupy-categories`** (strom kategorií Nákupů, hledání v cestě, detail kategorie s parametry) a **`nakupy-products`** (detail produktové karty na Zboží.cz).
+- **NOVÉ: `sem-ids`**: veřejné SEM ID účtu a obchodů. Soukromé SEM ID pro měření ze serveru appka nikdy nevypíše.
+- Ověřeno živě: filtr a statistiky na spravovaném účtu (čtení), sitelinky účtu na pozastaveném testovacím účtu (zápis i vymazání, test uklizený).
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).

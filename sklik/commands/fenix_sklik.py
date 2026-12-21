@@ -205,12 +205,62 @@ def cmd_fenix_accounts(args: argparse.Namespace) -> None:
 # Listings
 # ---------------------------------------------------------------------------
 
+# Statistics inside the listings (statisticsDateFrom/To + statisticConditions).
+# Live 2026-12-21: money columns are haléře, `pno` / `ctr` 0-1 fractions; a
+# condition on a money column is in haléře too — `--where` takes CZK and the
+# CLI multiplies, so `totalMoney:gt:1000` means 1 000 Kč.
+_STAT_ATTRS = ("impressions", "clicks", "totalMoney", "conversions", "conversionValue", "pno", "ctr")
+_MONEY_STAT_ATTRS = {"totalMoney", "clickMoney", "impressionMoney", "avgCpc", "avgCpt",
+                     "conversionValue", "conversionPrice", "missedPrice"}
+
+
+def _stats_params(args: argparse.Namespace) -> dict:
+    """Extra query params for --stats-from/--stats-to/--where (empty when unused)."""
+    where = getattr(args, "where", None) or []
+    if not (getattr(args, "stats_from", None) or getattr(args, "stats_to", None) or where):
+        return {}
+    from datetime import datetime, timedelta
+    to = args.stats_to or (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+    frm = args.stats_from or (datetime.strptime(to, "%Y-%m-%d") - timedelta(days=29)).strftime("%Y-%m-%d")
+    conds = []
+    for w in where:
+        parts = w.split(":")
+        if len(parts) != 3 or parts[1] not in ("gt", "ge", "lt", "le"):
+            _fail_msg(f"--where wants attribute:op:value with op gt|ge|lt|le, got {w!r}.")
+        attr, op, val = parts
+        if attr in _MONEY_STAT_ATTRS:
+            try:
+                val = str(int(round(float(val.replace(",", ".")) * 100)))
+            except ValueError:
+                _fail_msg(f"--where {w!r}: {attr} needs an amount in CZK.")
+        conds.append(f"{attr}:{op}:{val}")
+    out = {"statisticsDateFrom": frm, "statisticsDateTo": to}
+    if conds:
+        out["statisticConditions"] = conds
+    return out
+
+
+def _print_stats(rows: list[dict], params: dict) -> None:
+    print(f"\nStatistics {params['statisticsDateFrom']} — {params['statisticsDateTo']}"
+          + (f", filter {', '.join(params['statisticConditions'])} (money in haléře)"
+             if params.get("statisticConditions") else "") + ":")
+    print(f"{'ID':<12} {'Cost':>12} {'Clicks':>8} {'Conv':>6} {'Value':>13} {'PNO':>7}")
+    for r in rows:
+        pno = r.get("pno")
+        print(f"{_s(r.get('id')):<12} {_format_money(r.get('totalMoney')):>12} {_s(r.get('clicks'), '0'):>8} "
+              f"{_s(r.get('conversions'), '0'):>6} {_format_money(r.get('conversionValue')):>13} "
+              f"{(f'{pno * 100:.1f} %' if pno else '—'):>7}")
+
 def cmd_fenix_campaigns(args: argparse.Namespace) -> None:
     """List campaigns."""
     params: dict = {"a": list(_CAMPAIGN_ATTRS), "isDeleted": "false",
                     "order": "id:ASC"}
     if args.status:
         params["status"] = args.status
+    stats = _stats_params(args)
+    if stats:
+        params.update(stats)
+        params["a"] = params["a"] + list(_STAT_ATTRS)
     campaigns = _live(fenix.fetch_all_offset("/sklik/campaigns/", params))
     if args.status:
         campaigns = [c for c in campaigns if c.get("status") == args.status]
@@ -236,13 +286,17 @@ def cmd_fenix_campaigns(args: argparse.Namespace) -> None:
               f"{c.get('adSelection') or '—':<10} "
               f"{(c.get('startDate') or '—')[:10]:<11} "
               f"{(c.get('endDate') or '—')[:10]:<11} {cap_txt}")
+    if stats:
+        _print_stats(campaigns, stats)
 
 
 def cmd_fenix_groups(args: argparse.Namespace) -> None:
     """List the ad groups of one campaign."""
+    stats = _stats_params(args)
     groups = _live(fenix.fetch_all_offset(
         f"/sklik/campaigns/{args.campaign_id}/groups/",
-        {"a": list(_GROUP_ATTRS), "isDeleted": "false", "order": "id:ASC"}))
+        {"a": list(_GROUP_ATTRS) + (list(_STAT_ATTRS) if stats else []),
+         "isDeleted": "false", "order": "id:ASC", **stats}))
 
     if args.json:
         _output_json(groups)
@@ -257,13 +311,17 @@ def cmd_fenix_groups(args: argparse.Namespace) -> None:
         print(f"{_s(g.get('id')):<12} {_s(g.get('name')):<35} "
               f"{_s(g.get('status')):<10} {_format_money(g.get('cpc')):<12} "
               f"{_format_money(g.get('cpm'))}")
+    if stats:
+        _print_stats(groups, stats)
 
 
 def cmd_fenix_ads(args: argparse.Namespace) -> None:
     """List the ads of one group."""
+    stats = _stats_params(args)
     ads = _live(fenix.fetch_all_offset(
         f"/sklik/campaigns/{args.campaign_id}/groups/{args.group_id}/ads/",
-        {"a": list(_AD_ATTRS), "isDeleted": "false", "order": "id:ASC"}))
+        {"a": list(_AD_ATTRS) + (list(_STAT_ATTRS) if stats else []),
+         "isDeleted": "false", "order": "id:ASC", **stats}))
 
     if args.json:
         _output_json(ads)
@@ -290,6 +348,8 @@ def cmd_fenix_ads(args: argparse.Namespace) -> None:
                 print(f"    {title}")
         if a.get("finalUrl"):
             print(f"    → {a['finalUrl']}")
+    if stats:
+        _print_stats(ads, stats)
 
 
 def cmd_fenix_negatives(args: argparse.Namespace) -> None:
@@ -628,3 +688,61 @@ def cmd_fenix_ad_update(args: argparse.Namespace) -> None:
     print(f"{verb} {len(ad_ids)} ad(s) in group {args.group_id}: {changed}")
     for old, new in replaced.items():
         print(f"  ad {old} was replaced by the API with a new ad {new}")
+
+
+# ---------------------------------------------------------------------------
+# Account-level sitelinks (Fénix 1.51-1.52; DRAK has campaign/group only)
+# ---------------------------------------------------------------------------
+
+_SITELINK_ATTRS = ["id", "name", "url", "createDate", "approvalStatus"]
+
+
+def cmd_fenix_sitelinks_account(args: argparse.Namespace) -> None:
+    """Sitelinks and callouts assigned to the whole ACCOUNT (Fénix only)."""
+    rows = fenix.fetch_all_offset("/sklik/account/sitelinks/", {"a": _SITELINK_ATTRS})
+    if args.json:
+        _output_json(rows)
+        return
+    if not rows:
+        print("No account-level sitelinks.")
+        return
+    print(f"Account-level sitelinks and callouts: {len(rows)}")
+    for r in rows:
+        kind = "sitelink" if r.get("url") else "callout"
+        print(f"  [{r.get('id')}] {kind:<8} {_s(r.get('name'))}  {_s(r.get('approvalStatus'), '')}"
+              + (f"  → {r['url']}" if r.get("url") else ""))
+
+
+def cmd_fenix_sitelinks_account_set(args: argparse.Namespace) -> None:
+    """Replace the account-level sitelink set (PUT /sklik/account/sitelinks/).
+
+    The PUT REPLACES the whole set and has no dryRun, so the current set is read
+    first and shown as BEFORE; --add/--remove edit it, --ids replaces it, and
+    nothing is sent without --confirm."""
+    current = [r.get("id") for r in fenix.fetch_all_offset("/sklik/account/sitelinks/", {"a": ["id"]})]
+    if sum(bool(x) for x in (args.ids is not None, args.add or args.remove, args.clear)) != 1:
+        _fail_msg("Use one of --ids (replace), --add/--remove (edit the current set) or --clear.")
+    def ints(v):
+        return [int(x) for x in v.split(",") if x.strip()] if v else []
+    if args.clear:
+        after: list = []
+    elif args.ids is not None:
+        after = ints(args.ids)
+    else:
+        gone = set(ints(args.remove))
+        after = [i for i in current if i not in gone] + [i for i in ints(args.add) if i not in current]
+    if sorted(after) == sorted(current):
+        _fail_msg("The account-level set already matches — nothing to send.", current=current)
+    preview = {"before": current, "after": after}
+    if not args.confirm:
+        if args.json:
+            _output_json({"sent": False, **preview})
+        else:
+            print(f"PREVIEW (nothing sent — add --confirm): BEFORE {current or '—'}  →  AFTER {after or '—'}")
+        sys.exit(0 if args.dry_run else 1)
+    fenix.call("PUT", "/sklik/account/sitelinks/", body={"sitelinkIds": after})
+    now = [r.get("id") for r in fenix.fetch_all_offset("/sklik/account/sitelinks/", {"a": ["id"]})]
+    if args.json:
+        _output_json({"sent": True, **preview, "readBack": now})
+    else:
+        print(f"Account-level sitelinks set: BEFORE {current or '—'}  →  now {now or '—'}")
