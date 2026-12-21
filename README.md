@@ -199,8 +199,8 @@ Souhrn celého účtu **jedním voláním**, místo řetězení `account` + `cam
 | Příkaz | Klíčové přepínače |
 |--------|-------------------|
 | `campaigns` | `--status active/suspend`, `--json` |
-| `campaign-create` | `--name`, `--day-budget` (CZK), `--type fulltext/context/product`, `--status active/suspend`, `--regions`, `--device-bids`, `--ad-selection`, `--start-date`, `--end-date` (`YYYY-MM-DD`), `--json` |
-| `campaign-update` | `--campaign-id`, `--name`, `--day-budget`, `--status`, `--regions`, `--device-bids`, `--schedule-json`, `--ad-selection`, `--start-date`, `--end-date` (`YYYY-MM-DD`, `none` datum smaže), `--json`. Frekvenční strop kampaně DRAK nemá, nastavuje ho `fenix-campaign-update` |
+| `campaign-create` | `--name`, `--day-budget` (CZK), `--type fulltext/context/product`, `--status active/suspend`, `--regions`, `--device-bids`, `--ad-selection`, `--start-date`, `--end-date` (`YYYY-MM-DD`), `--json`. `--dry-run` pošle totéž do `campaigns.check`: Sklik payload ověří a nic nezapíše |
+| `campaign-update` | `--campaign-id`, `--name`, `--day-budget`, `--status`, `--regions`, `--device-bids`, `--schedule-json`, `--ad-selection`, `--start-date`, `--end-date` (`YYYY-MM-DD`, `none` datum smaže), `--json`. Frekvenční strop kampaně DRAK nemá, nastavuje ho `fenix-campaign-update`. `--dry-run` pošle totéž do `campaigns.check`: Sklik payload ověří a nic nezapíše |
 | `campaign-remove` | `--campaign-id`, `--confirm`, `--json` |
 | `campaign-stats` | `--campaign-id`, `--date-from`, `--date-to`, `--granularity {total,daily,weekly,monthly,quarterly,yearly}`, `--json` |
 | `campaign-targeting` | `--campaign-id`, `--json`. Přehled geo / zařízení / rozvrhu |

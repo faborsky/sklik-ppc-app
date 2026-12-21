@@ -2,6 +2,12 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
+## [Nevydáno] — `--dry-run` u `campaign-create` a `campaign-update`
+
+Přispěl grunapavel-dev.
+
+- **NOVÉ: `campaign-create --dry-run` a `campaign-update --dry-run`** pošlou stejný payload do `campaigns.check`. Sklik ho ověří a nic nezapíše. Chybu vrátí i s názvem pole, např. `campaign_dayBudget_is_too_low`. Ověřeno živě na testovací kampani: rozpočet ani kampaně se nezměnily.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).

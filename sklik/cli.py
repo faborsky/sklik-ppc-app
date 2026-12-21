@@ -279,6 +279,8 @@ def main() -> None:
                         "cpa=prefer lower CPA, cos=prefer lower CTR")
     p.add_argument("--start-date", help="Campaign start, YYYY-MM-DD")
     p.add_argument("--end-date", help="Campaign end, YYYY-MM-DD")
+    p.add_argument("--dry-run", action="store_true",
+                   help="Validate only via campaigns.check; nothing is written")
     p.add_argument("--json", **json_kwargs)
 
     # --- campaign-update ---
@@ -300,6 +302,8 @@ def main() -> None:
                         "cpa=prefer lower CPA, cos=prefer lower CTR")
     p.add_argument("--start-date", help="Campaign start, YYYY-MM-DD; 'none' clears it")
     p.add_argument("--end-date", help="Campaign end, YYYY-MM-DD; 'none' clears it")
+    p.add_argument("--dry-run", action="store_true",
+                   help="Validate only via campaigns.check; nothing is written")
     p.add_argument("--json", **json_kwargs)
 
     # --- campaign-targeting ---
