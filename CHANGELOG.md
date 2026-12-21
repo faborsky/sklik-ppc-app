@@ -2,6 +2,13 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
+## [Nevydáno] — správa lookalike publik
+
+Přispěl grunapavel-dev.
+
+- **NOVÉ: `lookalike-update`** (název, popis, stav, přesnost, zdrojový seznam), **`lookalike-remove`** (s `--confirm`, jde vrátit) a **`lookalike-restore`**. Dosud šlo lookalike publikum jen založit.
+- Tvar požadavků API přijalo (neexistující ID vrátí `retargeting_list_not_found`). Ostrý zápis zatím nebyl spuštěný naživo.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).

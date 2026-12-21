@@ -489,3 +489,50 @@ def cmd_retargeting_combinations_attached(args: argparse.Namespace) -> None:
     for r in rows:
         print(f"{r['combinationId'] or '':<12} {r['groupId'] or '':<12} "
               f"{(r['name'] or ''):<40} {r['status'] or ''}")
+
+
+def cmd_lookalike_update(args: argparse.Namespace) -> None:
+    """Rename, re-describe, pause/resume or re-tune a lookalike audience
+    (retargeting.lookalikes.update): name, description, status, accuracy, source list."""
+    item: dict = {"retargetingListId": args.list_id}
+    if args.name:
+        item["name"] = args.name
+    if args.description is not None:
+        item["description"] = args.description
+    if args.status:
+        item["status"] = args.status
+    if args.accuracy:
+        item["accuracy"] = args.accuracy
+    if args.source_list_id:
+        item["sourceRetargetingList"] = {"id": args.source_list_id}
+    if len(item) == 1:
+        _fail_msg("Nothing to change — give --name, --description, --status, --accuracy or --source-list-id.")
+    _api_call("retargeting.lookalikes.update", [[item]], getattr(args, "user_id", None))
+    if args.json:
+        _output_json({"updated": True, "sent": item})
+    else:
+        print(f"Lookalike {args.list_id} updated: "
+              + ", ".join(f"{k}={v}" for k, v in item.items() if k != "retargetingListId"))
+
+
+def cmd_lookalike_remove(args: argparse.Namespace) -> None:
+    """Remove lookalike audiences (retargeting.lookalikes.remove; restorable)."""
+    if not args.confirm:
+        _fail_msg("Requires --confirm flag.")
+    ids = [int(x) for x in args.list_id.split(",") if x.strip()]
+    data = _api_call("retargeting.lookalikes.remove", [ids], getattr(args, "user_id", None))
+    if args.json:
+        _output_json({"removed": ids, "count": data.get("numberOfRemoved")})
+    else:
+        print(f"Removed {data.get('numberOfRemoved', len(ids))} lookalike(s): {', '.join(map(str, ids))} "
+              f"(lookalike-restore brings them back).")
+
+
+def cmd_lookalike_restore(args: argparse.Namespace) -> None:
+    """Restore removed lookalike audiences (retargeting.lookalikes.restore)."""
+    ids = [int(x) for x in args.list_id.split(",") if x.strip()]
+    data = _api_call("retargeting.lookalikes.restore", [ids], getattr(args, "user_id", None))
+    if args.json:
+        _output_json({"restored": ids, "count": data.get("numberOfRestored")})
+    else:
+        print(f"Restored {data.get('numberOfRestored', len(ids))} lookalike(s): {', '.join(map(str, ids))}.")
