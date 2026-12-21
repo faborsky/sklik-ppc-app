@@ -42,21 +42,21 @@ CLI accepts/displays **CZK**; the API uses haléře (100 = 1 Kč). Conversion is
 
 **`fenix-*` commands**: flags take CZK like everywhere else (`--day-budget`, `--cpc`, `--cpm`) and the human output prints Kč, but **`--json` is the raw API payload — `budget.dayBudget`, `exhaustedDayBudget`, `cpc`, `cpm` are haléře there**, unlike `campaigns --json` / `groups --json`, which convert to CZK. `fenix-credit` is plain CZK (`credit`, `creditWithVat`); its `agencyLimit` has no unit in the spec and is passed through unlabelled. Verified against a live account on 2026-10-02: `budget.dayBudget` and `cpc` are haléře, `credit` is CZK; `exhaustedDayBudget`, `cpm` and `agencyLimit` are still the spec's word only.
 
-## Commands (124, grouped)
+## Commands (127, grouped)
 
 **Full flag reference + examples: [README.md](README.md).** Index:
 
-- **Overview:** `account`, `api-limits`, `pulse` (warns when the window's stats aren't complete yet), `credit`, `regions`, `autotagging`, `autotagging-update`
+- **Overview:** `account`, **`account-stats`** (`client.stats`: whole account incl. Zboží in one call; ALL money in haléře there incl. `conversionValue`, `ctr` in %), `api-limits`, `pulse` (warns when the window's stats aren't complete yet), `credit`, `regions`, `autotagging`, `autotagging-update`
 - **Campaigns:** `campaigns`, `campaign-create/update/remove/restore/stats/targeting` — targeting: `--regions` (replaces the whole set; **cannot be cleared via the API**), `--device-bids` (whole percents only), `--schedule-json` (7×24 array, `null` clears), `--ad-selection {weighted,random,cpa,cos}`, `--start-date` / `--end-date` (`YYYY-MM-DD`; `none` clears on update)
 - **Groups:** `groups`, `group-create/update/remove/restore/stats` — `--max-daily-impression` = frequency cap (the campaign-level cap is invisible to DRAK — read it with `fenix-campaigns`, write it with `fenix-campaign-update --capping-*`; the group cap wins where both are set); `group-stats` is the only entity returning `winRate`
 - **Keywords:** `keywords`, `keyword-create`, `keyword-create-batch`, `keyword-update/remove/restore/stats`, **`keyword-set`** (declarative upsert; `--remove-others` = full sync)
 - **Ads:** `ads`, `ad-create`, `combined-create`, `ad-update` (status only), **`ad-replace`** (safe atomic text change), `ad-remove`, `ad-restore`, `ad-stats`
 - **Negatives:** `negatives`, `negative-add`, `negative-add-batch`, `negative-remove` — since DRAK 11.27.0 the remove takes `groupId` + `[{name, matchType}]` and hard-deletes (no IDs, no restore; `--keyword-id` is looked up first), and the create returns no IDs. `negatives` reports `broad/phrase/exact`, writes want `negativeBroad/…`
 - **Research:** `suggest`, `suggest-stats` (chunked: the API takes ≤100 queries per call), `search-queries`
-- **Sitelinks:** `sitelinks`, `sitelink-create/update/remove`, `sitelink-assign` (campaign/group; replaces the sitelinks, re-sends the assigned callouts — one shared set in the API), `sitelinks-assigned`
+- **Sitelinks:** `sitelinks`, `sitelink-create/update/remove`, `sitelink-assign` (campaign/group; replaces the sitelinks, re-sends the assigned callouts — one shared set in the API), `sitelinks-assigned`, `sitelink-stats` (per sitelink/callout assignment; report needs a `type` restriction)
 - **Callouts (popisky):** `callouts`, `callout-create/remove`, `callout-assign` (replaces the callouts, keeps the sitelinks; `--dry-run`), `callouts-assigned`. A callout is a `sitelinks.*` record without a URL; the CLI keeps the two apart.
 - **Conversions:** `conversions`, `conversion-types`, `conversion-create/update/remove`
-- **Retargeting:** `retargeting`, `retargeting-create/update/remove`, **`retargeting-attach/detach`** (audience ↔ group), `retargeting-attached`, **`retargeting-exclude`** (+`-remove`) — negative retargeting at campaign OR group level, `retargeting-excluded`
+- **Retargeting:** `retargeting`, `retargeting-create/update/remove`, **`retargeting-attach/detach`** (audience ↔ group), `retargeting-attached`, `retargeting-stats` (per audience × group), **`retargeting-exclude`** (+`-remove`) — negative retargeting at campaign OR group level, `retargeting-excluded`
 - **Retargeting combinations:** `retargeting-combinations`, `retargeting-combination-create/update/remove/attach/detach`, `retargeting-combinations-attached` — lists joined with and/or/not (`--and/--or/--not`, each flag one list group, groups ANDed); not returned by `retargeting`; excluded with `retargeting-exclude --list-id <combination ID>`
 - **Banners:** `banner-formats`, `banners`, `banner-create`, `banner-download`, `banner-update`, `banner-remove`, `banner-restore`
 - **Placements:** `placements`, `placement-create/remove`, `placements-excluded`, `placement-exclude` (+`-remove`/`-restore`) — negative placements

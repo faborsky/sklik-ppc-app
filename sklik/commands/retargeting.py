@@ -489,3 +489,49 @@ def cmd_retargeting_combinations_attached(args: argparse.Namespace) -> None:
     for r in rows:
         print(f"{r['combinationId'] or '':<12} {r['groupId'] or '':<12} "
               f"{(r['name'] or ''):<40} {r['status'] or ''}")
+
+
+# readReport whitelist of the `retargeting` report, read live 2026-12-21 from
+# the 400 of a bogus column (no `quality`, unlike the base list).
+_RETARGETING_STAT_COLUMNS = ["clicks", "impressions", "ctr", "avgCpc", "avgPos", "totalMoney",
+                             "impressionMoney", "clickMoney", "conversions", "conversionValue",
+                             "transactions", "pno", "missImpressions", "exhaustedBudget",
+                             "exhaustedBudgetShare", "underLowerThreshold", "underForestThreshold",
+                             "stoppedBySchedule", "ish"]
+
+
+def cmd_retargeting_stats(args: argparse.Namespace) -> None:
+    """Performance per audience (list or combination) attached to groups —
+    retargeting.createReport / readReport, one row per audience × group."""
+    from sklik.reports import _nested, _window
+    from sklik.formatting import _convert_stats_to_czk, _format_money, _format_share, _format_stat_date
+    date_from, date_to = _window(args)
+    gran = getattr(args, "granularity", "total")
+    cols = ["id", "name", "isCombination", "status", "group.id", "group.name",
+            "campaign.id", "campaign.name"] + _RETARGETING_STAT_COLUMNS
+    report = _fetch_report("retargeting", {}, date_from, date_to, cols, granularity=gran,
+                           user_id=getattr(args, "user_id", None))
+    if args.group_id:
+        report = [r for r in report if _nested(r, "group.id") == args.group_id]
+    if args.campaign_id:
+        report = [r for r in report if _nested(r, "campaign.id") == args.campaign_id]
+    if not args.with_zero:
+        report = [r for r in report if any((s.get("impressions") or 0) for s in r.get("stats", []))]
+    for r in report:
+        if "stats" in r:
+            r["stats"] = _convert_stats_to_czk(r["stats"])
+    if args.json:
+        _output_json(report)
+        return
+    if not report:
+        print("No audience data (rows without impressions are hidden; --with-zero shows them).")
+        return
+    print(f"Audience stats ({date_from} — {date_to}):\n")
+    for r in report:
+        print(f"  {r.get('name', '')} (list {r.get('id')}, {_nested(r, 'campaign.name') or ''} / "
+              f"{_nested(r, 'group.name') or ''}"
+              f"{', combination' if r.get('isCombination') else ''})")
+        for s in r.get("stats", []):
+            print(f"    {_format_stat_date(s, gran)}Clicks: {s.get('clicks', 0)}  Impr: {s.get('impressions', 0)}  "
+                  f"CTR: {_format_share(s.get('ctr'))}  Cost: {s.get('totalMoney') or 0} Kč  "
+                  f"Conv: {s.get('conversions', 0)}  Value: {s.get('conversionValue') or 0} Kč")
