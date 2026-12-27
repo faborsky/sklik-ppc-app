@@ -30,6 +30,11 @@ Přispěl grunapavel-dev. Navazuje na #21 (dohledání typu kampaně).
 - `retargeting-remove --rename-first`: před smazáním publikum přejmenuje na „ZRUŠENO <název>“. Smazané publikum jinak název dál blokuje (`406 retargeting_list_name_unique`).
 - `nakupy-campaigns` u typu aukce ukazuje i název z rozhraní: `offer` = „Vyhledávání“, `detail` = „Produkt - doporučené“ (ověřeno na jednom účtu 8. 12. 2026).
 
+## [Nevydáno] — dokumentace: jednotka `pno`
+
+
+- **DOKUMENTACE:** `pno` v `*-stats --json` (sloupec DRAK API) je v procentech (`7.44` = 7,4 %), kdežto `nakupy-stats` ho počítá jako zlomek 0-1 (`0.199` = 19,9 %). Upřesněno v CLAUDE.md a docs/api-notes.md, aby skripty nesrovnávaly obě čísla napřímo. Hodnoty se nemění (změna by rozbila stávající skripty).
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).
