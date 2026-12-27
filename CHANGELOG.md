@@ -8,6 +8,14 @@ Přispěl grunapavel-dev.
 
 - **OPRAVENO: statistiky za dnešek.** Okno jen s dneškem končilo chybou `400` („current day statistics aren't wanted“), denní rozpad končící dneškem taky. Okno s celkovým součtem končící dneškem dnešek **potichu vynechalo**: výchozích „posledních 30 dní“ i `pulse` za 7 dní tak počítaly o den méně, než hlásily. `_fetch_report` teď pošle `includeCurrentDayStats: true`, kdykoli okno končí dneškem. Dnešek je neúplný den, `pulse` na to dál upozorní.
 
+## [Nevydáno] — vyloučené weby kampaně: stav PŘED a úprava bez přepisu
+
+Přispěl grunapavel-dev. Navazuje na #21 (dohledání typu kampaně).
+
+- **`fenix-campaign-update`** si u vyloučených webů vždy nejdřív přečte současný seznam a vypíše stav PŘED a PO (`excludedUrlsBefore` v `--json`). Zápis totiž nahrazuje celý seznam a historie změn ve webu Skliku ho nezaznamenává, takže přepsaný seznam pak nejde dohledat.
+- **NOVÉ: `--add-excluded-urls`** přidá weby k současnému seznamu (duplicity přeskočí), **`--remove-excluded-urls`** je odebere. `--excluded-urls` dál nahrazuje celý seznam.
+- **`fenix-campaigns`** vypisuje vyloučené weby (sloupec `Excl` s počtem, v `--json` celý seznam). Dřív o ně výpis nežádal, takže vypadaly jako prázdné.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).

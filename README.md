@@ -494,7 +494,7 @@ Token potřebuje úroveň přístupu **`rw`** pro zápis (volí se při generov�
 | `fenix-me` | `--json`. Za koho token jedná a jaká má oprávnění (scopes) |
 | `fenix-credit` | `--json`. Kredit účtu v Kč; u klienta agentury limit od agentury |
 | `fenix-accounts` | `--json`. Účty dostupné tokenu (ID pro `--user-id`, úroveň přístupu) |
-| `fenix-campaigns` | `--status active\|suspend`, `--json` |
+| `fenix-campaigns` | `--status active\|suspend`, `--json`. Ukazuje i počet vyloučených webů (`Excl`), v `--json` celý seznam |
 | `fenix-groups` | `--campaign-id`, `--json` |
 | `fenix-ads` | `--campaign-id`, `--group-id`, `--json` |
 | `fenix-negatives` | `--campaign-id`, `--group-id` (bez něj = úroveň kampaně), `--json` |
@@ -503,7 +503,7 @@ Token potřebuje úroveň přístupu **`rw`** pro zápis (volí se při generov�
 | `fenix-ad-create` | `--campaign-id`, `--group-id`, `--headline1`, `--headline2`, `--headline3`, `--description1` (alias `--description`), `--description2`, `--final-url`, `--path1`, `--path2`, `--mobile-final-url`, `--tracking-template`, `--dry-run`, `--json`. Inzerát vzniká vždy aktivní, `status` API při zakládání odmítá |
 | `fenix-negative-add` | `--campaign-id`, `--group-id`, `--name`, `--match-type negative\|negativePhrase\|negativeExact`, `--dry-run`, `--json` |
 | `fenix-negative-remove` | `--campaign-id`, `--group-id`, `--name`, `--match-type` (povinný), `--confirm`, `--dry-run`, `--json` |
-| `fenix-campaign-update` | `--campaign-id`, `--type` (bez něj se dohledá), `--name`, `--status`, `--day-budget` (Kč), `--total-budget` (Kč, `none` = bez limitu), `--start-date`, `--end-date` (`YYYY-MM-DD`, `none` datum smaže), `--capping-max`, `--capping-period daily\|weekly\|monthly\|whole`, `--capping-min-delay`, `--capping-min-delay-period minute\|hour` (hodnota a období vždy spolu), `--no-capping`, `--excluded-urls URL …` (nahradí celý seznam), `--no-excluded-urls`, `--dry-run`, `--json` |
+| `fenix-campaign-update` | `--campaign-id`, `--type` (bez něj se dohledá), `--name`, `--status`, `--day-budget` (Kč), `--total-budget` (Kč, `none` = bez limitu), `--start-date`, `--end-date` (`YYYY-MM-DD`, `none` datum smaže), `--capping-max`, `--capping-period daily\|weekly\|monthly\|whole`, `--capping-min-delay`, `--capping-min-delay-period minute\|hour` (hodnota a období vždy spolu), `--no-capping`, `--excluded-urls URL …` (nahradí celý seznam), `--no-excluded-urls`, `--add-excluded-urls URL …` / `--remove-excluded-urls URL …` (upraví současný seznam), `--dry-run`, `--json`. U vyloučených webů si vždy nejdřív přečte současný seznam a vypíše stav PŘED a PO (`excludedUrlsBefore`), protože zápis nahrazuje celý seznam a historie změn ve webu Skliku ho nezaznamenává |
 | `fenix-ad-update` | `--campaign-id`, `--group-id`, `--ad-id ID …` (víc reklam jedné sestavy), `--type` (bez něj se dohledá), `--status`, `--start-date`, `--end-date` (`YYYY-MM-DD`, `none` smaže), `--name` (jen banner a branding), `--dry-run`, `--json`. Funguje pro všechny typy reklam včetně bannerů |
 
 Příklad: konec kampaně a strop 3 zobrazení denně, pak konec bannerů o týden dřív (nejdřív vždy `--dry-run`):
