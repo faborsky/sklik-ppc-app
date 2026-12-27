@@ -65,6 +65,11 @@ Přispěl grunapavel-dev. Nálezy z práce na účtech (říjen a listopad 2026)
 - **NOVÉ: `lookalike-update`** (název, popis, stav, přesnost, zdrojový seznam), **`lookalike-remove`** (s `--confirm`, jde vrátit) a **`lookalike-restore`**. Dosud šlo lookalike publikum jen založit.
 - Tvar požadavků API přijalo (neexistující ID vrátí `retargeting_list_not_found`). Ostrý zápis zatím nebyl spuštěný naživo.
 
+## [Nevydáno] — `retargeting --detail`: velikost publik
+
+
+- **NOVÉ: `retargeting --detail`** doplní k seznamům velikost publika (`users`), délku členství a podmínky URL přes `retargeting.lists.get` (po 100 ID). `retargeting.lists.list` velikost nevrací. DRTG seznamy návštěvníků produktů a seznamy z SEM konverzí API nevrací vůbec, jejich velikost ukáže jen webový Sklik.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).
