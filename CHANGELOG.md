@@ -59,6 +59,12 @@ Přispěl grunapavel-dev. Nálezy z práce na účtech (říjen a listopad 2026)
 
 - **Nákupy příkazy** (`feed-status`, `feed-diagnostics`, `nakupy-campaigns`, `nakupy-stats`, `shop-items`) si bez `--premise-id` a bez `SKLIK_FENIX_PREMISE` zjistí obchod samy ze Zboží kampaně účtu. Má-li účet obchodů víc, chyba je vypíše i s názvy kampaní. Hodí se hlavně s `--user-id`, kde jedno výchozí `SKLIK_FENIX_PREMISE` na přihlášení nesedí na všechny spravované účty.
 
+## [Nevydáno] — správa lookalike publik
+
+
+- **NOVÉ: `lookalike-update`** (název, popis, stav, přesnost, zdrojový seznam), **`lookalike-remove`** (s `--confirm`, jde vrátit) a **`lookalike-restore`**. Dosud šlo lookalike publikum jen založit.
+- Tvar požadavků API přijalo (neexistující ID vrátí `retargeting_list_not_found`). Ostrý zápis zatím nebyl spuštěný naživo.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).
