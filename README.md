@@ -183,7 +183,7 @@ Souhrn celého účtu **jedním voláním**, místo řetězení `account` + `cam
 
 | Příkaz | Klíčové přepínače |
 |--------|-------------------|
-| `pulse` | `--days N` (default 7), `--date-from`/`--date-to` (přebijí `--days`), `--no-compare` (vynechá delty, o 1 API volání míň), `--json` |
+| `pulse` | `--days N` (default 7, okno končí včera), `--include-today` (okno `--days` končí dnes, s neúplným dneškem), `--date-from`/`--date-to` (přebijí `--days`), `--no-compare` (vynechá delty, o 1 API volání míň), `--json` |
 
 ```bash
 ./run.sh pulse                 # posledních 7 celých dní do včerejška vs předchozích 7
@@ -195,6 +195,7 @@ Souhrn celého účtu **jedním voláním**, místo řetězení `account` + `cam
 > Když `--date-to` sahá na dnešek nebo později, CLI si o dnešní statistiky řekne (`includeCurrentDayStats`) a `pulse` i ostatní statistické příkazy DRAKu (campaign-/group-/keyword-/ad-stats, search-queries) upozorní, že dnešek je neúplný den (u `pulse` i `todayWarning` v `--json`). Nekompletní dny okna dál hlídá `stats.status` (`statsWarning`).
 
 V přehledu jsou všechny kampaně s aktivitou v období, i ty s opožděnými konverzemi bez zobrazení. Mezi hlavními pohyby jsou i kampaně, které přestaly utrácet. JSON klíč `hiddenZeroImpressionCampaigns` dál počítá kampaně aktuálního reportu bez zobrazení (i nově zobrazené v přehledu), nový `hiddenInactiveCampaigns` počítá skutečně skryté kampaně bez jakékoli aktivity.
+> `pulse` bez `--date-from`/`--date-to` končí včerejškem, protože neúplný dnešek by ve srovnání s předchozím obdobím vypadal jako propad. Mezi hlavními změnami (`movers`) jsou i kampaně, které v okně spadly na nula zobrazení. `pulse` si přes `stats.status` ověří, že statistiky za celé okno jsou už kompletní. Když ne (typicky dnešek je „preparing“), přidá varování (`statsWarning` v `--json`), že čísla a delty jsou zatím z částečných dat.
 
 ### Kampaně
 
@@ -239,10 +240,10 @@ V přehledu jsou všechny kampaně s aktivitou v období, i ty s opožděnými k
 | `keyword-remove` | `--keyword-id`, `--confirm`, `--json` |
 | `keyword-stats` | `--group-id`, `--campaign-id`, `--date-from`, `--date-to`, `--granularity …`, `--json`. S `--group-id` se report počítá jen ze slov dané sestavy, takže i denní rozpad na velkém účtu nespadne na limitu 5000 |
 | `keyword-restore` | `--keyword-id`, `--json`. Obnoví smazané slovo (undelete) |
-| `keyword-set` | `--group-id`, `--keywords-json`, `--remove-others`, `--json`. Deklarativní nastavení slov sestavy |
+| `keyword-set` | `--group-id`, `--keywords-json`, `--remove-others` (jen s `--confirm`), `--json`. Deklarativní nastavení slov sestavy |
 
 > `name` ani `matchType` klíčového slova nelze měnit, slovo je nutné smazat a vytvořit znovu.
-> `keyword-set` je **upsert**: chybějící slova přidá, existujícím upraví CPC/URL, dříve smazaná obnoví. S `--remove-others` navíc smaže všechna slova, která v payloadu nejsou: plná synchronizace sestavy podle seznamu.
+> `keyword-set` je **upsert**: chybějící slova přidá, existujícím upraví CPC/URL, dříve smazaná obnoví. S `--remove-others` navíc smaže všechna slova, která v payloadu nejsou: plná synchronizace sestavy podle seznamu. Proto chce `--confirm` a prázdný `--keywords-json` odmítne vždy (smazal by celou sestavu).
 
 ### Inzeráty (ETA)
 
