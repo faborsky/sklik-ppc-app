@@ -95,6 +95,11 @@ Přispěl grunapavel-dev. Nálezy z práce na účtech (říjen a listopad 2026)
 - **NOVÉ: `budget-check`** najde kampaně omezené denním rozpočtem z výdeje proti rozpočtu: výdej ≥ `--threshold` % rozpočtu (výchozí 90) aspoň `--min-days` dní (2) z posledních `--days` (7, okno končí včerejškem). Webový Sklik ukazuje štítek „Nízký rozpočet“, API ho nevrací a `exhaustedBudgetShare` / `missImpressions` můžou u kampaní na stropu hlásit 0 (ověřeno živě). Kampaně se sdíleným rozpočtem se sčítají. Den nad 130 % rozpočtu značí, že se rozpočet v okně měnil (API nezná jeho historii).
 - U každého rozpočtu vypíše i výsledky za okno (`cost_czk`, `conversions`, `conversionValue_czk`, `pno` jako zlomek 0-1) a pozná kampaň, která začala utrácet až v okně (`newInWindow`, `daysWithSpend`, `firstSpendDay`; hranice `--min-history`, výchozí 3 dny). Kampaň na stropu po dvou dnech nebo bez konverzí tak není důvod zvyšovat rozpočet.
 
+## [Nevydáno] — `change-check`: výsledky před a po změně a pojistka PNO
+
+
+- **NOVÉ: `change-check --change-date D`** porovná kampaně (včetně Nákupů) a celý účet před změnou nabídek nebo rozpočtů (`--before-days`, výchozí 7) a po ní (do `--date-to`, výchozí včera). Čísla jsou za den, aby šla srovnat různě dlouhá okna. PNO počítá z `totalMoney` a `conversionValue` a v `--json` ho vrací jako zlomek 0-1 (sloupec `pno` z API je v procentech). Hlásí pojistku: kolik posledních dní po sobě je PNO nad `--pno-limit` (25 %), a při `--streak-days` (3) ji označí. Den s útratou bez hodnoty konverzí se počítá jako nad limitem.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).
