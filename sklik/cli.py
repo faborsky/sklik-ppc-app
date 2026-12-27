@@ -1531,11 +1531,13 @@ def main() -> None:
 
     p = subparsers.add_parser(
         "fenix-negative-add",
-        help="Add negative keyword at campaign or group level (Fénix)")
+        help="Add negative keywords at campaign or group level, one or a batch; duplicates skipped (Fénix)")
     p.add_argument("--campaign-id", type=int, required=True, help="Campaign ID")
     p.add_argument("--group-id", type=int,
                    help="Group ID (omit for a campaign-level negative)")
-    p.add_argument("--name", required=True, help="Negative keyword text")
+    p.add_argument("--name", help="Negative keyword text (or --keywords-json)")
+    p.add_argument("--keywords-json",
+                   help='Batch: [{"name":"kw","matchType":"negativePhrase"}, …] or ["kw", …] (takes --match-type)')
     p.add_argument("--match-type", default="negative", choices=fenix_match_choices,
                    help="Match type (default: negative = broad; negativeBroad is "
                         "accepted as its DRAK spelling)")
@@ -1546,13 +1548,15 @@ def main() -> None:
 
     p = subparsers.add_parser(
         "fenix-negative-remove",
-        help="Permanently delete a negative keyword by text + match type (Fénix)")
+        help="Permanently delete negative keywords by text + match type, one or a batch (Fénix)")
     p.add_argument("--campaign-id", type=int, required=True, help="Campaign ID")
     p.add_argument("--group-id", type=int,
                    help="Group ID (omit for a campaign-level negative)")
-    p.add_argument("--name", required=True, help="Negative keyword text")
-    p.add_argument("--match-type", required=True, choices=fenix_match_choices,
-                   help="Match type of the keyword to delete (negative = broad)")
+    p.add_argument("--name", help="Negative keyword text (or --keywords-json)")
+    p.add_argument("--keywords-json",
+                   help='Batch: [{"name":"kw","matchType":"negativePhrase"}, …] or ["kw", …] (takes --match-type)')
+    p.add_argument("--match-type", choices=fenix_match_choices,
+                   help="Match type of --name, default for --keywords-json items (negative = broad)")
     p.add_argument("--network", choices=["fulltext", "context"],
                    help="Delete only from this network; omitted = from BOTH networks")
     p.add_argument("--confirm", action="store_true", help="Required for deletion")
