@@ -2,6 +2,13 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
+## [Nevydáno]
+
+- **NOVÉ: e-mailová publika** (`retargeting.emails.*`): `retargeting-email-terms`, `retargeting-emails`, `retargeting-email-create`, `-update`, `-add` (`--file` / `--emails`), `-remove-emails`, `-clear`. Adresy se normalizují, deduplikují a posílají po 1 000, CLI je nikdy nevypisuje, jen počty (grunapavel-dev, #12).
+  - Dávka odmítnutá kvůli běžícímu zpracování předchozí (`rus_process_is_already_running`) se zkusí znovu po 10, 20 a 40 s. Při jiné chybě CLI vypíše, kolik adres už odešlo.
+  - Když kontrola podmínek e-mailového retargetingu nic nevrátí, bere se to jako nepřijaté.
+  - README a skill doporučují `--file`, ať adresy zákazníků nekončí v historii shellu.
+
 ## [1.14.0] — 2026-12-27 — jednotné statistiky, správa umístění, cílení a lookalike publik, `budget-check` a `change-check`
 
 Přispěli grunapavel-dev (#13, #15–#17, #19–#28, #30–#36) a bujnovskyf (#14).
