@@ -2,22 +2,22 @@
 from __future__ import annotations
 
 import argparse
-import json
-import sys
-from datetime import datetime, timedelta
 
-from sklik.api import _api_call, _fail, _fail_msg, _fetch_all, _is_sem_blocked
+from sklik.api import _api_call, _fail_msg, _fetch_all
 from sklik.formatting import (
-    _czk_to_halere, _halere_to_czk, _format_money, _format_share,
-    _format_stat_date, _output_json, _convert_stats_to_czk,
+    _czk_to_halere,
+    _format_money,
+    _halere_to_czk,
+    _output_json,
+    _report_stats_to_czk,
+    _stats_line,
 )
-from sklik.reports import _fetch_report, stat_columns
-
-
+from sklik.reports import _fetch_report, _nested, _stats_window, stat_columns
 
 # ---------------------------------------------------------------------------
 # Commands — Groups (ad groups)
 # ---------------------------------------------------------------------------
+
 
 def cmd_groups(args: argparse.Namespace) -> None:
     """List ad groups."""
@@ -105,8 +105,7 @@ def cmd_group_update(args: argparse.Namespace) -> None:
 def cmd_group_remove(args: argparse.Namespace) -> None:
     """Remove an ad group."""
     if not args.confirm:
-        print("ERROR: Requires --confirm flag.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Requires --confirm flag.")
 
     _api_call("groups.remove", [[args.group_id]], getattr(args, "user_id", None))
     if args.json:
@@ -117,8 +116,7 @@ def cmd_group_remove(args: argparse.Namespace) -> None:
 
 def cmd_group_stats(args: argparse.Namespace) -> None:
     """Show group statistics."""
-    date_from = args.date_from or (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-    date_to = args.date_to or datetime.now().strftime("%Y-%m-%d")
+    date_from, date_to = _stats_window(args)
 
     gran = getattr(args, "granularity", "total")
     restriction: dict = {}
@@ -133,13 +131,10 @@ def cmd_group_stats(args: argparse.Namespace) -> None:
     # Client-side campaign filter (API doesn't support campaign.ids in report restriction)
     if args.campaign_id:
         report = [r for r in report
-                  if (r.get("campaign", {}).get("id") if isinstance(r.get("campaign"), dict) else r.get("campaign.id")) == args.campaign_id]
+                  if _nested(r, "campaign.id") == args.campaign_id]
 
     if args.json:
-        for r in report:
-            if "stats" in r:
-                r["stats"] = _convert_stats_to_czk(r["stats"])
-        _output_json(report)
+        _output_json(_report_stats_to_czk(report))
     else:
         if not report:
             print("No data.")
@@ -148,13 +143,7 @@ def cmd_group_stats(args: argparse.Namespace) -> None:
         for r in report:
             print(f"  {r.get('name', '?')} (ID: {r.get('id')})")
             for s in r.get("stats", []):
-                win = s.get("winRate")
-                win_str = f"  Win rate: {_format_share(win)}" if win is not None else ""
-                print(f"    {_format_stat_date(s, gran)}"
-                      f"Clicks: {s.get('clicks', 0)}  Impr: {s.get('impressions', 0)}  "
-                      f"CTR: {_format_share(s.get('ctr'))}  Avg CPC: {_format_money(s.get('avgCpc'))}  "
-                      f"Cost: {_format_money(s.get('totalMoney'))}  "
-                      f"Conv: {s.get('conversions', 0)}{win_str}")
+                print(f"    {_stats_line(s, gran)}")
 
 
 def cmd_group_restore(args: argparse.Namespace) -> None:

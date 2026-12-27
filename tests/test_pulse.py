@@ -214,9 +214,11 @@ class TestReportTodayWarning(unittest.TestCase):
                               ("2027-1-1", True), ("not-a-date", False),
                               ("20261117", False), ("2026-02-30", False)):
             with self.subTest(end=end), \
+                    mock.patch.object(reports, "datetime", wraps=datetime) as clock, \
                     mock.patch.object(reports, "_today_stats_warned", False), \
                     contextlib.redirect_stderr(io.StringIO()) as err:
-                warning = reports._warn_today_stats(end, "2026-11-18")
+                clock.now.return_value = TODAY
+                warning = reports._warn_today_stats(end)
                 self.assertEqual(warning is not None, expected)
                 self.assertEqual(bool(err.getvalue()), expected)
                 self.assertEqual(reports._today_stats_warned, expected)

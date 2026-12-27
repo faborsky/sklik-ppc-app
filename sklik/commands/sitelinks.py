@@ -2,22 +2,25 @@
 from __future__ import annotations
 
 import argparse
-import json
-import sys
-from datetime import datetime, timedelta
 
-from sklik.api import _api_call, _fail, _fail_msg, _is_sem_blocked
+from sklik.api import _api_call, _fail_msg
+from sklik.args import _parse_ids
 from sklik.formatting import (
-    _czk_to_halere, _halere_to_czk, _format_money,
-    _output_json, _convert_stats_to_czk,
+    _output_json,
+    _report_stats_to_czk,
+    _stats_line,
 )
-from sklik.reports import _fetch_report, STAT_COLUMNS
+from sklik.reports import (
+    _fetch_report,
+    _nested,
+    _stats_window,
+    stat_columns,
+)
 
 
 def _is_callout(record: dict) -> bool:
     """A callout (popisek) is stored by the API as a sitelink without a URL."""
     return not record.get("url")
-
 
 
 # ---------------------------------------------------------------------------
@@ -71,8 +74,7 @@ def cmd_sitelink_create(args: argparse.Namespace) -> None:
 def cmd_sitelink_remove(args: argparse.Namespace) -> None:
     """Remove a sitelink."""
     if not args.confirm:
-        print("ERROR: Requires --confirm flag.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Requires --confirm flag.")
 
     _api_call("sitelinks.remove", [[args.sitelink_id]], getattr(args, "user_id", None))
     if args.json:
@@ -84,8 +86,7 @@ def cmd_sitelink_remove(args: argparse.Namespace) -> None:
 def cmd_sitelink_update(args: argparse.Namespace) -> None:
     """Update a sitelink. NOTE: renaming creates a NEW sitelink ID server-side."""
     if not args.name and not args.url:
-        print("ERROR: No fields to update. Use --name or --url.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("No fields to update. Use --name or --url.")
 
     # The API requires `name` in every update payload — merge over current values.
     # Always look the record up: a callout (no URL) shares this endpoint and
@@ -94,13 +95,10 @@ def cmd_sitelink_update(args: argparse.Namespace) -> None:
     current = next((s for s in data.get("sitelinks", [])
                     if s.get("id") == args.sitelink_id), None)
     if current is None:
-        print(f"ERROR: Sitelink {args.sitelink_id} not found.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg(f"Sitelink {args.sitelink_id} not found.")
     if _is_callout(current):
-        print(f"ERROR: {args.sitelink_id} is a callout, not a sitelink. "
-              "Callouts cannot be updated here; use callout-remove and callout-create.",
-              file=sys.stderr)
-        sys.exit(1)
+        _fail_msg(f"{args.sitelink_id} is a callout, not a sitelink. "
+                  "Callouts cannot be updated here; use callout-remove and callout-create.")
 
     sitelink: dict = {
         "id": args.sitelink_id,
@@ -136,8 +134,7 @@ def cmd_sitelink_assign(args: argparse.Namespace) -> None:
     callout-assign). Before v1.12.0 this wiped the callouts too.
     """
     if bool(args.campaign_id) == bool(args.group_id):
-        print("ERROR: Use exactly one of --campaign-id or --group-id.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Use exactly one of --campaign-id or --group-id.")
 
     sitelink_ids = [int(x) for x in args.sitelink_ids.split(",") if x.strip()]
     uid = getattr(args, "user_id", None)
@@ -170,8 +167,7 @@ def cmd_sitelink_assign(args: argparse.Namespace) -> None:
 def cmd_sitelinks_assigned(args: argparse.Namespace) -> None:
     """Show sitelinks assigned to a campaign or group."""
     if bool(args.campaign_id) == bool(args.group_id):
-        print("ERROR: Use exactly one of --campaign-id or --group-id.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Use exactly one of --campaign-id or --group-id.")
 
     uid = getattr(args, "user_id", None)
     if args.campaign_id:
@@ -217,10 +213,6 @@ def _live_records(uid) -> list[dict]:
     return [s for s in data.get("sitelinks", []) if not s.get("deleted")]
 
 
-def _parse_ids(raw: str) -> list[int]:
-    return [int(x) for x in raw.split(",") if x.strip()]
-
-
 def cmd_callouts(args: argparse.Namespace) -> None:
     """List callouts (sitelinks.list records without a URL)."""
     callouts = [s for s in _live_records(getattr(args, "user_id", None)) if _is_callout(s)]
@@ -253,18 +245,14 @@ def cmd_callout_create(args: argparse.Namespace) -> None:
 def cmd_callout_remove(args: argparse.Namespace) -> None:
     """Remove a callout. Refuses an ID that belongs to a sitelink."""
     if not args.confirm:
-        print("ERROR: Requires --confirm flag.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Requires --confirm flag.")
 
     uid = getattr(args, "user_id", None)
     current = next((s for s in _live_records(uid) if s.get("id") == args.callout_id), None)
     if current is None:
-        print(f"ERROR: Callout {args.callout_id} not found.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg(f"Callout {args.callout_id} not found.")
     if not _is_callout(current):
-        print(f"ERROR: {args.callout_id} is a sitelink, not a callout. Use sitelink-remove.",
-              file=sys.stderr)
-        sys.exit(1)
+        _fail_msg(f"{args.callout_id} is a sitelink, not a callout. Use sitelink-remove.")
 
     _api_call("sitelinks.remove", [[args.callout_id]], uid)
     if args.json:
@@ -286,23 +274,19 @@ def _assigned_records(args: argparse.Namespace, uid) -> list[dict]:
 def cmd_callout_assign(args: argparse.Namespace) -> None:
     """Assign callouts to a campaign or group. Replaces its callouts, keeps its sitelinks."""
     if bool(args.campaign_id) == bool(args.group_id):
-        print("ERROR: Use exactly one of --campaign-id or --group-id.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Use exactly one of --campaign-id or --group-id.")
 
     uid = getattr(args, "user_id", None)
-    callout_ids = _parse_ids(args.callout_ids)
+    callout_ids = _parse_ids(args.callout_ids, "--callout-ids")
 
     # Only real callouts may go in — a sitelink ID here would be a mix-up.
     known = {s.get("id"): s for s in _live_records(uid)}
     missing = [i for i in callout_ids if i not in known]
     if missing:
-        print(f"ERROR: Callout ID(s) not found: {missing}.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg(f"Callout ID(s) not found: {missing}.")
     wrong = [i for i in callout_ids if not _is_callout(known[i])]
     if wrong:
-        print(f"ERROR: ID(s) {wrong} are sitelinks, not callouts. Use sitelink-assign.",
-              file=sys.stderr)
-        sys.exit(1)
+        _fail_msg(f"ID(s) {wrong} are sitelinks, not callouts. Use sitelink-assign.")
 
     # The API has one assignment set for both, and set REPLACES it — so resend
     # the sitelinks that are already there, untouched and in their order.
@@ -329,8 +313,7 @@ def cmd_callout_assign(args: argparse.Namespace) -> None:
 def cmd_callouts_assigned(args: argparse.Namespace) -> None:
     """Show callouts assigned to a campaign or group."""
     if bool(args.campaign_id) == bool(args.group_id):
-        print("ERROR: Use exactly one of --campaign-id or --group-id.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Use exactly one of --campaign-id or --group-id.")
 
     callouts = [s for s in _assigned_records(args, getattr(args, "user_id", None))
                 if _is_callout(s)]
@@ -348,26 +331,16 @@ def cmd_callouts_assigned(args: argparse.Namespace) -> None:
             print(f"{s.get('id') or '':<12} {s.get('name') or '':<30} {s.get('status') or ''}")
 
 
-# readReport whitelist of the `sitelinks` report, read live 2026-12-21: no
-# conversionValue / avgCpc / quality.
-_SITELINK_STAT_COLUMNS = ["clicks", "impressions", "ctr", "avgPos", "totalMoney", "clickMoney",
-                          "impressionMoney", "conversions", "transactions", "pno",
-                          "missImpressions", "exhaustedBudget", "underLowerThreshold",
-                          "stoppedBySchedule", "ish"]
-
-
 def cmd_sitelink_stats(args: argparse.Namespace) -> None:
     """Performance per sitelink / callout assignment — sitelinks.createReport.
 
     The report needs a `type` restriction (`campaign` and/or `group`); without
     one it comes back empty (docs/api-notes.md). One row per sitelink × place."""
-    from sklik.reports import _nested, _window
-    from sklik.formatting import _convert_stats_to_czk, _format_share, _format_stat_date
-    date_from, date_to = _window(args)
+    date_from, date_to = _stats_window(args)
     gran = getattr(args, "granularity", "total")
     level = ["group"] if args.group_id else (["campaign"] if args.campaign_id else ["campaign", "group"])
     cols = ["id", "name", "url", "status", "campaign.id", "campaign.name",
-            "group.id", "group.name"] + _SITELINK_STAT_COLUMNS
+            "group.id", "group.name"] + stat_columns("sitelinks")
     report = _fetch_report("sitelinks", {"type": level, "isDeleted": False}, date_from, date_to,
                            cols, granularity=gran, user_id=getattr(args, "user_id", None))
     if args.campaign_id:
@@ -378,10 +351,8 @@ def cmd_sitelink_stats(args: argparse.Namespace) -> None:
         report = [r for r in report if any((s.get("impressions") or 0) for s in r.get("stats", []))]
     for r in report:
         r["kind"] = "sitelink" if r.get("url") else "callout"
-        if "stats" in r:
-            r["stats"] = _convert_stats_to_czk(r["stats"])
     if args.json:
-        _output_json(report)
+        _output_json(_report_stats_to_czk(report))
         return
     if not report:
         print("No sitelink data (rows without impressions are hidden; --with-zero shows them).")
@@ -391,6 +362,4 @@ def cmd_sitelink_stats(args: argparse.Namespace) -> None:
         place = _nested(r, "group.name") or _nested(r, "campaign.name") or ""
         print(f"  [{r['kind']}] {r.get('name', '')} (ID {r.get('id')}, {place})")
         for s in r.get("stats", []):
-            print(f"    {_format_stat_date(s, gran)}Clicks: {s.get('clicks', 0)}  Impr: {s.get('impressions', 0)}  "
-                  f"CTR: {_format_share(s.get('ctr'))}  Cost: {s.get('totalMoney') or 0} Kč  "
-                  f"Conv: {s.get('conversions', 0)}")
+            print(f"    {_stats_line(s, gran)}")

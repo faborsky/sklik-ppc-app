@@ -10,7 +10,6 @@ import time
 import requests
 from dotenv import load_dotenv
 
-
 # Set once in main() from the active command's --json flag. When True, fatal
 # errors are emitted as a parseable {"error": {...}} object on STDOUT (for an
 # orchestrating caller such as Claude Code) instead of only human text on stderr.

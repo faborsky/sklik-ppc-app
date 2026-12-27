@@ -91,6 +91,21 @@ Přispěli grunapavel-dev (#13, #15–#17, #19–#28, #30–#36) a bujnovskyf (#
 - **NOVÉ: `fenix-group-update`**: úprava sestavy přes Fénix (název, stav, max. CPC a CPM, frekvenční strop sestavy včetně minimálního odstupu zobrazení) s `--dry-run`.
 - Ověřeno živě na pozastavené testovací sestavě: zápis názvu, CPC i stropu funguje. Dvě omezení API: **strop sestavy nejde odebrat** (Fénix `capping: null` vrátí 204 a nic nezmění, DRAK odmítne 0 i null) a **náhled se stropem končí HTTP 500**, proto `--dry-run` ověří jen ostatní pole a upozorní na to.
 
+### Jednotné chování napříč příkazy
+
+- **ZMĚNA: všechny statistiky mají stejné výchozí okno**, posledních 30 celých dní do včerejška. Dřív braly 30 dní zpátky od dneška a Nákupy každý příkaz jinak.
+- **ZMĚNA: chyby jdou s `--json` vždy jako JSON na stdout.** Zhruba 40 hlášek (chybějící `--confirm`, špatná kombinace přepínačů, nenalezené ID) se dřív vypsalo jen jako text na stderr.
+- Textový výpis statistik má u všech příkazů stejný tvar a ukazuje i hodnotu konverzí, pokud ji report má.
+- Uvnitř: společné parsování přepínačů v `sklik/args.py`, lookalike publika ve vlastním modulu, seznamy sloupců reportů na jednom místě.
+
+### Statistiky ve výpisech Fénixu a sitelinky účtu
+
+Podle návrhu grunapavel-dev v #37, napsané znovu.
+
+- **NOVÉ: `fenix-campaigns`, `fenix-groups` a `fenix-ads`** umí `--date-from` / `--date-to` (přidá statistiky) a `--where SLOUPEC:OP:HODNOTA`, které filtruje přímo API, např. `--where pno:gt:0.25 --where totalMoney:gt:1000`. Peníze se zadávají v Kč, `pno` a `ctr` jako zlomek.
+- **NOVÉ: `fenix-sitelinks-account` a `fenix-sitelinks-account-set`**: sitelinky a popisky přiřazené celému účtu. Zápis nahrazuje celou sadu, proto vypíše stav PŘED a PO a chce `--confirm`.
+- Naživo tady nevyzkoušené, chování API je podle ověření autora návrhu.
+
 ### `pulse`, limit požadavků, `keyword-set`, umístění a lookalike publika
 
 - **ZMĚNA: `pulse` končí včerejškem** a srovnává jen celé dny; `--include-today` přidá i neúplný dnešek. V přehledu jsou i kampaně s opožděnými konverzemi bez zobrazení, mezi hlavními pohyby i kampaně, které přestaly utrácet. Okno sahající na dnešek ohlásí `todayWarning`.

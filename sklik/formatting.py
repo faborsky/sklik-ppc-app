@@ -1,13 +1,13 @@
 """Pure formatting helpers: CZK/haléře conversion and JSON output."""
 from __future__ import annotations
 
+import argparse
 import json
-
-
 
 # ---------------------------------------------------------------------------
 # Price conversion helpers
 # ---------------------------------------------------------------------------
+
 
 def _czk_to_halere(czk: float) -> int:
     """Convert CZK to halere."""
@@ -76,3 +76,36 @@ def _format_share(value: float | None) -> str:
     if value is None:
         return "—"
     return f"{value * 100:.2f}%"
+
+
+def _report_stats_to_czk(report: list[dict]) -> list[dict]:
+    """Report rows for `--json`: money in `stats` in CZK."""
+    return [{**r, "stats": _convert_stats_to_czk(r["stats"])} if "stats" in r else r for r in report]
+
+
+def _stats_line(s: dict, granularity: str = "total") -> str:
+    """One human-readable stats row (raw report values), the same for every `*-stats` command.
+
+    Columns the entity's report does not have are left out."""
+    parts = [f"Clicks: {s.get('clicks', 0)}", f"Impr: {s.get('impressions', 0)}",
+             f"CTR: {_format_share(s.get('ctr'))}"]
+    if "avgCpc" in s:
+        parts.append(f"Avg CPC: {_format_money(s['avgCpc'])}")
+    parts += [f"Cost: {_format_money(s.get('totalMoney'))}", f"Conv: {s.get('conversions', 0)}"]
+    if "conversionValue" in s:
+        parts.append(f"Value: {s['conversionValue'] or 0:.2f} Kč")  # already CZK, unlike the cost
+    if s.get("winRate") is not None:
+        parts.append(f"Win rate: {_format_share(s['winRate'])}")
+    return _format_stat_date(s, granularity) + "  ".join(parts)
+
+
+def _report_bid_update(args: argparse.Namespace, label: str, item: dict, data: dict) -> None:
+    """Shared output of the CPC / CPM / status updates (`sklik.args._bid_fields`)."""
+    if args.json:
+        _output_json({"updated": True, "count": data.get("count"), "sent": item})
+        return
+    shown = {k: (_halere_to_czk(v) if k in ("cpc", "cpt") and v is not None else v)
+             for k, v in item.items() if k not in ("id", "listId", "groupId")
+             and not k.endswith("Id")}
+    print(f"{label} updated: " + ", ".join(
+        f"{'cpm' if k == 'cpt' else k}={'group default' if v is None else v}" for k, v in shown.items()))

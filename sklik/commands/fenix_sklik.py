@@ -46,7 +46,9 @@ from datetime import datetime
 
 import sklik.fenix as fenix
 from sklik.api import _fail_msg
-from sklik.formatting import _czk_to_halere, _format_money, _output_json
+from sklik.args import _parse_ids
+from sklik.formatting import _czk_to_halere, _format_money, _format_share, _output_json
+from sklik.reports import _stats_window
 
 # The listings return only the attributes named in the `a` query parameter, and
 # the spec does not say what comes back when it is omitted — so every listing
@@ -219,10 +221,66 @@ def cmd_fenix_accounts(args: argparse.Namespace) -> None:
 # Listings
 # ---------------------------------------------------------------------------
 
+# Statistics inside the listings: `statisticsDateFrom/To` add the columns named in
+# `a`, `statisticConditions` filter by them on the server (conditions are ANDed).
+# Live 2026-12-21 (reported in PR #37): money is haléře in the columns AND in the
+# conditions, `pno` / `ctr` are 0-1 fractions, and `a=statistics` is a 422.
+_STAT_ATTRS = ("impressions", "clicks", "ctr", "totalMoney", "conversions", "conversionValue", "pno")
+_MONEY_STAT_ATTRS = frozenset({"totalMoney", "conversionValue"})
+_WHERE_OPS = ("gt", "ge", "lt", "le")
+
+
+def _where_condition(raw: str) -> str:
+    """`totalMoney:gt:1000` (CZK) → `totalMoney:gt:100000` (haléře)."""
+    attr, op, value = (raw.split(":") + ["", ""])[:3]
+    if raw.count(":") != 2 or attr not in _STAT_ATTRS or op not in _WHERE_OPS:
+        _fail_msg(f"--where wants COLUMN:OP:VALUE, got '{raw}'. "
+                  f"Columns: {', '.join(_STAT_ATTRS)}; operators: {', '.join(_WHERE_OPS)}.")
+    try:
+        number = float(value.replace(",", "."))
+    except ValueError:
+        _fail_msg(f"--where '{raw}': '{value}' is not a number.")
+    if attr in _MONEY_STAT_ATTRS:
+        number = _czk_to_halere(number)
+    elif attr in ("pno", "ctr") and number >= 5:
+        _fail_msg(f"--where '{raw}': {attr} is a fraction — write 25 % as 0.25.")
+    return f"{attr}:{op}:{number:.6f}".rstrip("0").rstrip(".")
+
+
+def _stats_params(args: argparse.Namespace) -> dict:
+    """Query params of --date-from / --date-to / --where; empty when none is given."""
+    where = args.where or []
+    if not (args.date_from or args.date_to or where):
+        return {}
+    date_from, date_to = _stats_window(args)
+    params: dict = {"statisticsDateFrom": date_from, "statisticsDateTo": date_to}
+    if where:
+        params["statisticConditions"] = [_where_condition(w) for w in where]
+    return params
+
+
+def _listing_params(attrs: tuple[str, ...], stats: dict) -> dict:
+    return {"a": [*attrs, *(_STAT_ATTRS if stats else ())], "isDeleted": "false",
+            "order": "id:ASC", **stats}
+
+
+def _print_stats(rows: list[dict], stats: dict) -> None:
+    """Statistics table under a listing (haléře and fractions, as the API sends them)."""
+    if not stats:
+        return
+    print(f"\nStatistics {stats['statisticsDateFrom']} — {stats['statisticsDateTo']}:")
+    print(f"{'ID':<12} {'Impr':>9} {'Clicks':>8} {'CTR':>8} {'Cost':>14} {'Conv':>6} {'Value':>15} {'PNO':>9}")
+    for r in rows:
+        print(f"{_s(r.get('id')):<12} {_s(r.get('impressions'), '0'):>9} {_s(r.get('clicks'), '0'):>8} "
+              f"{_format_share(r.get('ctr')):>8} {_format_money(r.get('totalMoney')):>14} "
+              f"{_s(r.get('conversions'), '0'):>6} {_format_money(r.get('conversionValue')):>15} "
+              f"{_format_share(r.get('pno') or None):>9}")
+
+
 def cmd_fenix_campaigns(args: argparse.Namespace) -> None:
     """List campaigns."""
-    params: dict = {"a": list(_CAMPAIGN_ATTRS), "isDeleted": "false",
-                    "order": "id:ASC"}
+    stats = _stats_params(args)
+    params = _listing_params(_CAMPAIGN_ATTRS, stats)
     if args.status:
         params["status"] = args.status
     campaigns = _live(fenix.fetch_all_offset("/sklik/campaigns/", params))
@@ -251,13 +309,14 @@ def cmd_fenix_campaigns(args: argparse.Namespace) -> None:
               f"{(c.get('startDate') or '—')[:10]:<11} "
               f"{(c.get('endDate') or '—')[:10]:<11} {cap_txt:<10} "
               f"{len(c.get('excludedUrls') or []) or '—'}")
+    _print_stats(campaigns, stats)
 
 
 def cmd_fenix_groups(args: argparse.Namespace) -> None:
     """List the ad groups of one campaign."""
+    stats = _stats_params(args)
     groups = _live(fenix.fetch_all_offset(
-        f"/sklik/campaigns/{args.campaign_id}/groups/",
-        {"a": list(_GROUP_ATTRS), "isDeleted": "false", "order": "id:ASC"}))
+        f"/sklik/campaigns/{args.campaign_id}/groups/", _listing_params(_GROUP_ATTRS, stats)))
 
     if args.json:
         _output_json(groups)
@@ -272,13 +331,15 @@ def cmd_fenix_groups(args: argparse.Namespace) -> None:
         print(f"{_s(g.get('id')):<12} {_s(g.get('name')):<35} "
               f"{_s(g.get('status')):<10} {_format_money(g.get('cpc')):<12} "
               f"{_format_money(g.get('cpm'))}")
+    _print_stats(groups, stats)
 
 
 def cmd_fenix_ads(args: argparse.Namespace) -> None:
     """List the ads of one group."""
+    stats = _stats_params(args)
     ads = _live(fenix.fetch_all_offset(
         f"/sklik/campaigns/{args.campaign_id}/groups/{args.group_id}/ads/",
-        {"a": list(_AD_ATTRS), "isDeleted": "false", "order": "id:ASC"}))
+        _listing_params(_AD_ATTRS, stats)))
 
     if args.json:
         _output_json(ads)
@@ -305,6 +366,7 @@ def cmd_fenix_ads(args: argparse.Namespace) -> None:
                 print(f"    {title}")
         if a.get("finalUrl"):
             print(f"    → {a['finalUrl']}")
+    _print_stats(ads, stats)
 
 
 def cmd_fenix_negatives(args: argparse.Namespace) -> None:
@@ -482,31 +544,17 @@ def _put_dates(body: dict, args: argparse.Namespace) -> None:
 
 
 def _campaign_info(campaign_id: int, attrs: tuple[str, ...] = ("id", "type")) -> dict:
-    """One campaign's attributes through the spec's `id` filter (see `_campaign_type`)."""
+    """One campaign's attributes; a PATCH body needs at least its `type`.
+
+    *(live 2026-11-27)* a single `ids=<id>` is rejected with 422 (the server
+    reads one repeated value as a scalar), while the spec's `id=<id>` filters
+    to that campaign. The loop checks the ID in case the filter is ever ignored."""
     data = fenix.call("GET", "/sklik/campaigns/", {"id": campaign_id, "a": list(attrs)})
     for c in data.get("items") or []:
         if c.get("id") == campaign_id and c.get("type"):
             return c
     _fail_msg(f"Campaign {campaign_id} not found.", campaignId=campaign_id)
     return {}  # unreachable, _fail_msg exits
-
-
-def _campaign_type(campaign_id: int) -> str:
-    """The PATCH body needs the campaign's `type` (it selects the schema and
-    cannot be changed), so look it up through the spec's `id` filter.
-
-    *(live 2026-11-27)* a single `ids=<id>` is rejected with 422 ("query.ids:
-    Input should be a valid list" — the server reads one repeated value as a
-    scalar), while `id=<id>` filters to that campaign (and to nothing for an
-    unknown ID). The loop below still checks the ID, in case the filter is
-    ever ignored."""
-    data = fenix.call("GET", "/sklik/campaigns/",
-                      {"id": campaign_id, "a": ["id", "type"]})
-    for c in data.get("items") or []:
-        if c.get("id") == campaign_id and c.get("type"):
-            return c["type"]
-    _fail_msg(f"Campaign {campaign_id} not found.", campaignId=campaign_id)
-    return ""  # unreachable, _fail_msg exits
 
 
 def _report_update(args: argparse.Namespace, label: str, sent: dict,
@@ -605,7 +653,7 @@ def cmd_fenix_campaign_update(args: argparse.Namespace) -> None:
                           campaignId=args.campaign_id, excludedUrls=before)
             body["excludedUrls"] = after
     else:
-        campaign_type = args.type or _campaign_type(args.campaign_id)
+        campaign_type = args.type or _campaign_info(args.campaign_id)["type"]
     if "capping" in body and campaign_type == "simple":
         _fail_msg("Campaigns of type 'simple' have no frequency cap in the API.")
     if "excludedUrls" in body and campaign_type == "social":
@@ -766,3 +814,60 @@ def cmd_fenix_ad_update(args: argparse.Namespace) -> None:
     print(f"{verb} {len(ad_ids)} ad(s) in group {args.group_id}: {changed}")
     for old, new in replaced.items():
         print(f"  ad {old} was replaced by the API with a new ad {new}")
+
+
+# ---------------------------------------------------------------------------
+# Account-level sitelinks and callouts (spec 1.51-1.52; DRAK has campaign/group only)
+# ---------------------------------------------------------------------------
+
+_ACCOUNT_SITELINKS = "/sklik/account/sitelinks/"
+
+
+def _account_sitelinks() -> list[dict]:
+    return fenix.fetch_all_offset(_ACCOUNT_SITELINKS, {"a": ["id", "name", "url", "approvalStatus"]})
+
+
+def cmd_fenix_sitelinks_account(args: argparse.Namespace) -> None:
+    """Sitelinks and callouts assigned to the whole account."""
+    rows = [{**r, "kind": "sitelink" if r.get("url") else "callout"} for r in _account_sitelinks()]
+    if args.json:
+        _output_json(rows)
+        return
+    if not rows:
+        print("No account-level sitelinks or callouts.")
+        return
+    print(f"{'ID':<12} {'Kind':<9} {'Name':<30} {'Approval':<12} URL")
+    print("-" * 90)
+    for r in rows:
+        print(f"{_s(r.get('id')):<12} {r['kind']:<9} {_s(r.get('name')):<30} "
+              f"{_s(r.get('approvalStatus')):<12} {_s(r.get('url'))}")
+
+
+def cmd_fenix_sitelinks_account_set(args: argparse.Namespace) -> None:
+    """Edit the account-level set. The PUT replaces the WHOLE set and has no server
+    dry run, so the current one is always read first and reported as BEFORE."""
+    ids, add, remove = (_parse_ids(getattr(args, k), f"--{k}") for k in ("ids", "add", "remove"))
+    if sum(map(bool, (ids, add or remove, args.clear))) != 1:
+        _fail_msg("Use one of --ids (replace), --add / --remove (edit the current set) or --clear.")
+    before = [r.get("id") for r in _account_sitelinks()]
+    missing = [i for i in remove if i not in before]
+    if missing:
+        _fail_msg(f"Not in the account-level set: {missing}.", before=before)
+    after = ids if ids or args.clear else [i for i in before if i not in remove]
+    after = list(dict.fromkeys([*after, *add]))
+    if set(after) == set(before):
+        _fail_msg("The account-level set already matches — nothing to change.", before=before)
+    if args.dry_run:
+        if args.json:
+            _output_json({"updated": False, "dryRun": "local", "before": before, "after": after})
+        else:
+            print(f"Preview (nothing sent): BEFORE {before} → AFTER {after}")
+        return
+    if not args.confirm:
+        _fail_msg("Requires --confirm flag (replaces the account-level set).", before=before, after=after)
+    fenix.call("PUT", _ACCOUNT_SITELINKS, body={"sitelinkIds": after})
+    now = [r.get("id") for r in _account_sitelinks()]
+    if args.json:
+        _output_json({"updated": True, "before": before, "after": now})
+    else:
+        print(f"Account-level sitelinks: BEFORE {before} → AFTER {now}")

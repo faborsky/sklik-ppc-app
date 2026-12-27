@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import sklik.api as api  # noqa: E402
 from sklik.commands import ads  # noqa: E402
-from sklik.commands import retargeting as rt  # noqa: E402
+from sklik.commands import lookalikes as rt  # noqa: E402
 
 LIST = {"lookalikes": [
     {"lookalikeId": 11, "name": "LAL buyers", "status": "active", "deleted": False},

@@ -2,17 +2,14 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
-import sys
 
 import requests
 
-from sklik.api import _api_call, _fail, _fail_msg, _fetch_all
-from sklik.formatting import _halere_to_czk, _format_money, _output_json
-from sklik.images import _load_image_b64, _image_ext
-
+from sklik.api import _api_call, _fail_msg, _fetch_all
+from sklik.formatting import _output_json
+from sklik.images import _image_ext, _load_image_b64
 
 
 def cmd_banner_formats(args: argparse.Namespace) -> None:

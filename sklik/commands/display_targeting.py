@@ -11,13 +11,17 @@ the command surface stays small.
 from __future__ import annotations
 
 import argparse
-import sys
 from datetime import datetime, timedelta
 
 from sklik.api import _api_call, _fail_msg
-from sklik.formatting import _czk_to_halere, _halere_to_czk, _output_json
-from sklik.reports import _fetch_report, _fetch_listing_report
-
+from sklik.args import _bid_fields
+from sklik.formatting import (
+    _czk_to_halere,
+    _halere_to_czk,
+    _output_json,
+    _report_bid_update,
+)
+from sklik.reports import _fetch_listing_report, _fetch_report, _nested
 
 _DIMENSIONS: dict[str, dict[str, str]] = {
     "interest": {
@@ -112,7 +116,7 @@ def cmd_targeting(args: argparse.Namespace) -> None:
 
     if args.group_id:
         report = [r for r in report
-                  if (r.get("group", {}).get("id") if isinstance(r.get("group"), dict) else r.get("group.id")) == args.group_id]
+                  if _nested(r, "group.id") == args.group_id]
 
     names = _category_names(dim, uid) if report else {}
 
@@ -123,8 +127,8 @@ def cmd_targeting(args: argparse.Namespace) -> None:
             "id": r.get("id"),
             "categoryId": cat_id,
             "categoryName": names.get(cat_id),
-            "groupId": r.get("group", {}).get("id") if isinstance(r.get("group"), dict) else r.get("group.id"),
-            "groupName": r.get("group", {}).get("name") if isinstance(r.get("group"), dict) else r.get("group.name"),
+            "groupId": _nested(r, "group.id"),
+            "groupName": _nested(r, "group.name"),
             "status": r.get("status"),
             "cpc": _halere_to_czk(r.get("cpc")) if r.get("cpc") is not None else None,
             "cpt": _halere_to_czk(r.get("cpt")) if r.get("cpt") is not None else None,
@@ -195,8 +199,7 @@ def cmd_targeting_remove(args: argparse.Namespace) -> None:
     entity_already_exists — use targeting-restore with the old ID instead.
     """
     if not args.confirm:
-        print("ERROR: Requires --confirm flag.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Requires --confirm flag.")
 
     dim = _dim(args)
     method = dim["ns"] + (".negative.remove" if args.negative else ".remove")
@@ -220,43 +223,6 @@ def cmd_targeting_restore(args: argparse.Namespace) -> None:
     else:
         kind = "exclusion" if args.negative else "targeting entry"
         print(f"{args.type} {kind} {args.id} restored.")
-
-
-def _bid_fields(args: argparse.Namespace) -> dict:
-    """cpc / cpt / status of an `*.update` item from the shared flags.
-
-    CZK → haléře; `--default-cpc` / `--default-cpm` send null, which the API
-    documents as "use the group default". Shared by `targeting-update`,
-    `placement-update` and `retargeting-attached-update`."""
-    item: dict = {}
-    if getattr(args, "cpc", None) is not None and getattr(args, "default_cpc", False):
-        _fail_msg("--cpc and --default-cpc exclude each other.")
-    if getattr(args, "cpm", None) is not None and getattr(args, "default_cpm", False):
-        _fail_msg("--cpm and --default-cpm exclude each other.")
-    if getattr(args, "cpc", None) is not None:
-        item["cpc"] = _czk_to_halere(args.cpc)
-    elif getattr(args, "default_cpc", False):
-        item["cpc"] = None
-    if getattr(args, "cpm", None) is not None:
-        item["cpt"] = _czk_to_halere(args.cpm)
-    elif getattr(args, "default_cpm", False):
-        item["cpt"] = None
-    if getattr(args, "status", None):
-        item["status"] = args.status
-    if not item:
-        _fail_msg("Nothing to change — give --cpc / --default-cpc, --cpm / --default-cpm or --status.")
-    return item
-
-
-def _report_bid_update(args: argparse.Namespace, label: str, item: dict, data: dict) -> None:
-    if args.json:
-        _output_json({"updated": True, "count": data.get("count"), "sent": item})
-        return
-    shown = {k: (_halere_to_czk(v) if k in ("cpc", "cpt") and v is not None else v)
-             for k, v in item.items() if k not in ("id", "listId", "groupId")
-             and not k.endswith("Id")}
-    print(f"{label} updated: " + ", ".join(
-        f"{'cpm' if k == 'cpt' else k}={'group default' if v is None else v}" for k, v in shown.items()))
 
 
 _UPDATE_ID_FIELD = {"interest": "interestId", "theme": "themeId", "intend": "intendId"}

@@ -3,17 +3,18 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from datetime import datetime, timedelta
 
-from sklik.api import _api_call, _fail, _fail_msg, _fetch_all, _is_sem_blocked
+from sklik.api import _api_call, _fail, _fail_msg, _fetch_all
 from sklik.formatting import (
-    _czk_to_halere, _halere_to_czk, _format_money, _format_share,
-    _format_stat_date, _output_json, _convert_stats_to_czk,
+    _czk_to_halere,
+    _format_money,
+    _halere_to_czk,
+    _output_json,
+    _report_stats_to_czk,
+    _stats_line,
 )
-from sklik.reports import _fetch_report, stat_columns
-
-
+from sklik.reports import _fetch_report, _stats_window, stat_columns
 
 # ---------------------------------------------------------------------------
 # Targeting helpers (campaign regions / device bids / schedule)
@@ -21,6 +22,7 @@ from sklik.reports import _fetch_report, stat_columns
 
 # Sentinel: --schedule-json not used at all (None means "clear the schedule").
 _SCHEDULE_UNSET = object()
+
 
 def _parse_regions(value: str | None) -> list[dict] | None:
     """Parse a comma-separated list of region IDs into the API's struct form.
@@ -359,7 +361,7 @@ def cmd_campaign_update(args: argparse.Namespace) -> None:
     if getattr(args, "dry_run", False):
         _check_campaign(update, user_id, f"update of campaign {args.campaign_id}", args.json)
         return
-    data = _api_call("campaigns.update", [[update]], user_id)
+    _api_call("campaigns.update", [[update]], user_id)
     if args.json:
         _output_json({"updated": True, "campaignId": args.campaign_id})
     else:
@@ -369,8 +371,7 @@ def cmd_campaign_update(args: argparse.Namespace) -> None:
 def cmd_campaign_remove(args: argparse.Namespace) -> None:
     """Remove a campaign."""
     if not args.confirm:
-        print("ERROR: Requires --confirm flag.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Requires --confirm flag.")
 
     _api_call("campaigns.remove", [[args.campaign_id]], getattr(args, "user_id", None))
     if args.json:
@@ -381,8 +382,7 @@ def cmd_campaign_remove(args: argparse.Namespace) -> None:
 
 def cmd_campaign_stats(args: argparse.Namespace) -> None:
     """Show campaign statistics."""
-    date_from = args.date_from or (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-    date_to = args.date_to or datetime.now().strftime("%Y-%m-%d")
+    date_from, date_to = _stats_window(args)
 
     gran = getattr(args, "granularity", "total")
     restriction: dict = {}
@@ -395,10 +395,7 @@ def cmd_campaign_stats(args: argparse.Namespace) -> None:
                            user_id=getattr(args, "user_id", None))
 
     if args.json:
-        for r in report:
-            if "stats" in r:
-                r["stats"] = _convert_stats_to_czk(r["stats"])
-        _output_json(report)
+        _output_json(_report_stats_to_czk(report))
     else:
         if not report:
             print("No data.")
@@ -407,11 +404,7 @@ def cmd_campaign_stats(args: argparse.Namespace) -> None:
         for r in report:
             print(f"  {r.get('name', '?')} (ID: {r.get('id')})")
             for s in r.get("stats", []):
-                print(f"    {_format_stat_date(s, gran)}"
-                      f"Clicks: {s.get('clicks', 0)}  Impr: {s.get('impressions', 0)}  "
-                      f"CTR: {_format_share(s.get('ctr'))}  Avg CPC: {_format_money(s.get('avgCpc'))}  "
-                      f"Cost: {_format_money(s.get('totalMoney'))}  "
-                      f"Conv: {s.get('conversions', 0)}")
+                print(f"    {_stats_line(s, gran)}")
 
 
 def cmd_campaign_targeting(args: argparse.Namespace) -> None:
@@ -424,8 +417,7 @@ def cmd_campaign_targeting(args: argparse.Namespace) -> None:
     ], getattr(args, "user_id", None))
     campaigns = data.get("campaigns", [])
     if not campaigns:
-        print(f"ERROR: Campaign {args.campaign_id} not found.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg(f"Campaign {args.campaign_id} not found.")
     c = campaigns[0]
     regions = c.get("regions", []) or []
     devices = c.get("devicesPriceRatio", {}) or {}
@@ -530,8 +522,11 @@ def cmd_change_check(args: argparse.Namespace) -> None:
         _fail_msg("--pno-limit is a percentage (e.g. 25).")
 
     before_start = change - timedelta(days=args.before_days)
-    span = lambda a, b: [(a + timedelta(days=i)).strftime("%Y%m%d")
+
+    def span(a: datetime, b: datetime) -> list[str]:
+        return [(a + timedelta(days=i)).strftime("%Y%m%d")
                          for i in range((b - a).days + 1)]
+
     before_days = span(before_start, change - timedelta(days=1))
     after_days = span(change, end)
     limit = args.pno_limit / 100
@@ -577,7 +572,10 @@ def cmd_change_check(args: argparse.Namespace) -> None:
         })
     rows.sort(key=lambda x: -x["after"]["cost_czk"])
     acc_streak = _over_limit_streak(account, after_days, limit)
-    fmt = lambda d: f"{d[:4]}-{d[4:6]}-{d[6:]}"
+
+    def fmt(d: str) -> str:
+        return f"{d[:4]}-{d[4:6]}-{d[6:]}"
+
     result = {
         "changeDate": change.strftime("%Y-%m-%d"),
         "before": {"from": fmt(before_days[0]), "to": fmt(before_days[-1])},

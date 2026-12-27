@@ -2,23 +2,27 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
-from datetime import datetime, timedelta
 
 from sklik.api import _api_call, _fail, _fail_msg, _fetch_all
 from sklik.formatting import (
-    _halere_to_czk, _format_money, _format_share,
-    _format_stat_date, _output_json, _convert_stats_to_czk,
+    _output_json,
+    _report_stats_to_czk,
+    _stats_line,
 )
-from sklik.reports import _fetch_report, _group_entity_ids, stat_columns
 from sklik.images import _load_image_b64
-
-
+from sklik.reports import (
+    _fetch_report,
+    _group_entity_ids,
+    _nested,
+    _stats_window,
+    stat_columns,
+)
 
 # ---------------------------------------------------------------------------
 # Commands — Ads
 # ---------------------------------------------------------------------------
+
 
 def cmd_ads(args: argparse.Namespace) -> None:
     """List ads."""
@@ -174,8 +178,7 @@ def cmd_ad_update(args: argparse.Namespace) -> None:
     they switch on/off through banner-update.
     """
     if not args.status:
-        print("ERROR: No fields to update.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("No fields to update.")
     user_id = getattr(args, "user_id", None)
 
     data = _api_call("ads.list", [{"ids": [args.ad_id], "isDeleted": False},
@@ -354,8 +357,7 @@ def _warn_dropped(ad_id: int, dropped: list[str]) -> None:
 def cmd_ad_remove(args: argparse.Namespace) -> None:
     """Remove an ad."""
     if not args.confirm:
-        print("ERROR: Requires --confirm flag.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Requires --confirm flag.")
 
     _api_call("ads.remove", [[args.ad_id]], getattr(args, "user_id", None))
     if args.json:
@@ -376,8 +378,7 @@ def _ad_stats_label(row: dict) -> str:
 
 def cmd_ad_stats(args: argparse.Namespace) -> None:
     """Show ad statistics."""
-    date_from = args.date_from or (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-    date_to = args.date_to or datetime.now().strftime("%Y-%m-%d")
+    date_from, date_to = _stats_window(args)
 
     gran = getattr(args, "granularity", "total")
     uid = getattr(args, "user_id", None)
@@ -393,13 +394,10 @@ def cmd_ad_stats(args: argparse.Namespace) -> None:
     # Client-side group filter
     if args.group_id:
         report = [r for r in report
-                  if (r.get("group", {}).get("id") if isinstance(r.get("group"), dict) else r.get("group.id")) == args.group_id]
+                  if _nested(r, "group.id") == args.group_id]
 
     if args.json:
-        for r in report:
-            if "stats" in r:
-                r["stats"] = _convert_stats_to_czk(r["stats"])
-        _output_json(report)
+        _output_json(_report_stats_to_czk(report))
     else:
         if not report:
             print("No data.")
@@ -408,9 +406,7 @@ def cmd_ad_stats(args: argparse.Namespace) -> None:
         for r in report:
             print(f"  {_ad_stats_label(r)} (ID: {r.get('id')})")
             for s in r.get("stats", []):
-                print(f"    {_format_stat_date(s, gran)}"
-                      f"Clicks: {s.get('clicks', 0)}  Impr: {s.get('impressions', 0)}  "
-                      f"CTR: {_format_share(s.get('ctr'))}  Cost: {_format_money(s.get('totalMoney'))}")
+                print(f"    {_stats_line(s, gran)}")
 
 
 def cmd_ad_restore(args: argparse.Namespace) -> None:

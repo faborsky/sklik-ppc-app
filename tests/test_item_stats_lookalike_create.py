@@ -18,7 +18,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import sklik.api as api  # noqa: E402
-from sklik.commands import nakupy, retargeting as rt  # noqa: E402
+from sklik.commands import lookalikes as rt, nakupy  # noqa: E402
 
 
 def ns(**kw: object) -> argparse.Namespace:

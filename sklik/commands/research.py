@@ -2,22 +2,21 @@
 from __future__ import annotations
 
 import argparse
-import json
-import sys
-from datetime import datetime, timedelta
 
-from sklik.api import _api_call, _fail, _fail_msg, _is_sem_blocked
+from sklik.api import _api_call
 from sklik.formatting import (
-    _czk_to_halere, _halere_to_czk, _format_money, _format_share,
-    _output_json, _convert_stats_to_czk,
+    _format_money,
+    _format_share,
+    _halere_to_czk,
+    _output_json,
+    _report_stats_to_czk,
 )
-from sklik.reports import _fetch_report, STAT_COLUMNS
-
-
+from sklik.reports import _fetch_report, _nested, _stats_window
 
 # ---------------------------------------------------------------------------
 # Commands — Keyword Research
 # ---------------------------------------------------------------------------
+
 
 def cmd_suggest(args: argparse.Namespace) -> None:
     """Get keyword suggestions."""
@@ -89,7 +88,7 @@ def cmd_suggest_stats(args: argparse.Namespace) -> None:
             print(f"  Avg searches: {s.get('avgSearchCount', 0)}  Avg CPC: {_format_money(s.get('avgCpc'))}")
             timeline = s.get("searchCountInTime", [])
             if timeline:
-                print(f"  Timeline:")
+                print("  Timeline:")
                 for t in timeline[-12:]:  # Last 12 periods
                     print(f"    {t.get('timePeriod', '?')}: {t.get('searchCount', 0)}")
 
@@ -100,8 +99,7 @@ def cmd_suggest_stats(args: argparse.Namespace) -> None:
 
 def cmd_search_queries(args: argparse.Namespace) -> None:
     """Show search query report."""
-    date_from = args.date_from or (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-    date_to = args.date_to or datetime.now().strftime("%Y-%m-%d")
+    date_from, date_to = _stats_window(args)
 
     restriction: dict = {}
 
@@ -118,20 +116,17 @@ def cmd_search_queries(args: argparse.Namespace) -> None:
 
     if args.campaign_id:
         report = [r for r in report
-                  if (r.get("campaign", {}).get("id") if isinstance(r.get("campaign"), dict) else r.get("campaign.id")) == args.campaign_id]
+                  if _nested(r, "campaign.id") == args.campaign_id]
     if args.group_id:
         report = [r for r in report
-                  if (r.get("group", {}).get("id") if isinstance(r.get("group"), dict) else r.get("group.id")) == args.group_id]
+                  if _nested(r, "group.id") == args.group_id]
 
     matched = len(report)
     if args.limit and matched > args.limit:
         report = report[:args.limit]
 
     if args.json:
-        for r in report:
-            if "stats" in r:
-                r["stats"] = _convert_stats_to_czk(r["stats"])
-        _output_json(report)
+        _output_json(_report_stats_to_czk(report))
     else:
         if not report:
             print("No search queries found.")

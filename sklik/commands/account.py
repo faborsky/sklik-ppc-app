@@ -3,22 +3,23 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 import time
 from datetime import datetime, timedelta
 
 import sklik.api as api
-from sklik.api import _api_call, _fail_msg, _load_rate_state, RATE_LIMIT_SAFETY
+from sklik.api import RATE_LIMIT_SAFETY, _api_call, _fail_msg, _load_rate_state
 from sklik.formatting import (
-    _halere_to_czk, _format_money, _output_json, _convert_stats_to_czk,
+    _format_money,
+    _format_share,
+    _halere_to_czk,
+    _output_json,
 )
-from sklik.reports import _fetch_report, _warn_today_stats, STAT_COLUMNS
-
-
+from sklik.reports import STAT_COLUMNS, _fetch_report, _stats_window, _warn_today_stats
 
 # ---------------------------------------------------------------------------
 # Commands — Account
 # ---------------------------------------------------------------------------
+
 
 def cmd_account(args: argparse.Namespace) -> None:
     """Show account info."""
@@ -34,10 +35,8 @@ def cmd_account(args: argparse.Namespace) -> None:
         match = [a for a in data.get("foreignAccounts", []) or []
                  if str(a.get("userId")) == str(user_id)]
         if not match:
-            print(f"ERROR: Account {user_id} is not among the accounts managed by this "
-                  "login (foreignAccounts of client.get). Check --account / --user-id.",
-                  file=sys.stderr)
-            sys.exit(1)
+            _fail_msg(f"Account {user_id} is not among the accounts managed by this "
+                      "login (foreignAccounts of client.get). Check --account / --user-id.")
         acct = match[0]
         data = {"user": acct}
 
@@ -166,8 +165,7 @@ def cmd_pulse(args: argparse.Namespace) -> None:
     rows from account + campaigns + campaign-stats into its context.
     """
     if bool(args.date_from) != bool(args.date_to):
-        print("ERROR: --date-from a --date-to musí být zadané spolu.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("--date-from a --date-to musí být zadané spolu.")
 
     today = datetime.now()
     if args.date_from and args.date_to:
@@ -185,7 +183,7 @@ def cmd_pulse(args: argparse.Namespace) -> None:
         date_to = d_to.strftime("%Y-%m-%d")
 
     today_warning = _warn_today_stats(
-        date_to, today.strftime("%Y-%m-%d"),
+        date_to,
         suffix=" Období proto nejsou přímo srovnatelná." if not args.no_compare else "",
         emit=bool(args.json),  # the text digest shows it in its header instead
     )
@@ -445,15 +443,12 @@ def cmd_autotagging_update(args: argparse.Namespace) -> None:
         try:
             overrides = json.loads(args.config_json)
         except json.JSONDecodeError as e:
-            print(f"ERROR: Invalid --config-json: {e}", file=sys.stderr)
-            sys.exit(1)
+            _fail_msg(f"Invalid --config-json: {e}")
     if args.enabled is not None:
         overrides["enabled"] = args.enabled == "on"
 
     if not overrides:
-        print("ERROR: Nothing to update. Use --enabled on/off or --config-json.",
-              file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Nothing to update. Use --enabled on/off or --config-json.")
 
     # autotagging.get returns read-only fields (e.g. separatorChar) that
     # autotagging.update rejects — whitelist the updatable ones.
@@ -478,10 +473,10 @@ _CLIENT_STATS_MONEY = ("cpc", "price", "conversionAvgPrice", "conversionValue",
 
 def cmd_account_stats(args: argparse.Namespace) -> None:
     """Whole-account statistics in one call (client.stats): search + content and,
-    unless --no-zbozi, Seznam Nákupy (Zboží). `ctr` and `conversionRatio` are
-    percent here, `conversionValueRatio` is value ÷ cost (ROAS)."""
-    from sklik.reports import _window
-    date_from, date_to = _window(args)
+    unless --no-zbozi, Seznam Nákupy (Zboží). `ctr` and `conversionRatio` come
+    in percent and are turned into fractions like everywhere else in --json;
+    `conversionValueRatio` is value ÷ cost (ROAS)."""
+    date_from, date_to = _stats_window(args)
     params: dict = {"dateFrom": date_from, "dateTo": date_to,
                     "granularity": getattr(args, "granularity", "total"),
                     "includeZbozi": not args.no_zbozi}
@@ -502,7 +497,10 @@ def cmd_account_stats(args: argparse.Namespace) -> None:
                 if isinstance(c.get(k), (int, float)):
                     c[k] = round(c[k] / 100, 2)
         cost, value = r.get("price") or 0, r.get("conversionValue") or 0
-        r["pnoPct"] = round(cost / value * 100, 2) if value else None
+        r["pno"] = round(cost / value, 4) if value else None
+        for k in ("ctr", "conversionRatio"):
+            if isinstance(r.get(k), (int, float)):
+                r[k] = round(r[k] / 100, 6)
     if args.json:
         _output_json({"from": date_from, "to": date_to, "includeZbozi": not args.no_zbozi,
                       "report": rows})
@@ -513,8 +511,8 @@ def cmd_account_stats(args: argparse.Namespace) -> None:
         d = str(r.get("date") or "")[:8]
         day = f"{d[:4]}-{d[4:6]}-{d[6:8]}" if len(d) == 8 and d.isdigit() else d
         print(f"  {day}  cost {r.get('price')} Kč  clicks {r.get('clicks')}  "
-              f"impr {r.get('impressions')}  CTR {r.get('ctr')} %  conv {r.get('conversions')}  "
-              f"value {r.get('conversionValue')} Kč  PNO {r.get('pnoPct') if r.get('pnoPct') is not None else '—'} %")
+              f"impr {r.get('impressions')}  CTR {_format_share(r.get('ctr'))}  conv {r.get('conversions')}  "
+              f"value {r.get('conversionValue')} Kč  PNO {_format_share(r['pno'])}")
         for c in r.get("conversionList") or []:
             # live 2026-12-21: client.stats sends name/type null — only the id is reliable
             print(f"      conversion {c.get('name') or c.get('id')}: conv {c.get('conversions')}, "

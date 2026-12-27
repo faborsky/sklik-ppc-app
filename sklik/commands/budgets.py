@@ -10,16 +10,12 @@ QUIRK: unlike the rest of the API, sharedbudgets amounts are in plain CZK
 from __future__ import annotations
 
 import argparse
-import sys
 from datetime import datetime, timedelta
 
-from sklik.api import _api_call, _fetch_all
+from sklik.api import _api_call, _fail_msg, _fetch_all
+from sklik.args import _parse_ids
 from sklik.formatting import _output_json
 from sklik.reports import _fetch_report
-
-
-def _parse_ids(csv: str | None) -> list[int]:
-    return [int(x) for x in csv.split(",") if x.strip()] if csv else []
 
 
 def cmd_budgets(args: argparse.Namespace) -> None:
@@ -54,7 +50,7 @@ def cmd_budget_create(args: argparse.Namespace) -> None:
         "name": args.name,
         "dayBudget": int(round(args.day_budget)),  # plain Kč (sharedbudgets quirk)
     }
-    cids = _parse_ids(args.campaign_ids)
+    cids = _parse_ids(args.campaign_ids, "--campaign-ids")
     if cids:
         attributes["addCids"] = cids
 
@@ -77,23 +73,20 @@ def cmd_budget_update(args: argparse.Namespace) -> None:
         attributes["dayBudget"] = int(round(args.day_budget))
     if args.remove_all_campaigns:
         if args.add_campaign_ids or args.remove_campaign_ids:
-            print("ERROR: --remove-all-campaigns cannot be combined with "
-                  "--add-campaign-ids/--remove-campaign-ids.", file=sys.stderr)
-            sys.exit(1)
+            _fail_msg("--remove-all-campaigns cannot be combined with "
+                      "--add-campaign-ids/--remove-campaign-ids.")
         attributes["removeAllCids"] = True
     else:
-        add_ids = _parse_ids(args.add_campaign_ids)
-        rem_ids = _parse_ids(args.remove_campaign_ids)
+        add_ids = _parse_ids(args.add_campaign_ids, "--add-campaign-ids")
+        rem_ids = _parse_ids(args.remove_campaign_ids, "--remove-campaign-ids")
         if add_ids:
             attributes["addCids"] = add_ids
         if rem_ids:
             attributes["removeCids"] = rem_ids
 
     if not attributes:
-        print("ERROR: No fields to update. Use --name, --day-budget, "
-              "--add-campaign-ids, --remove-campaign-ids, or --remove-all-campaigns.",
-              file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("No fields to update. Use --name, --day-budget, "
+                  "--add-campaign-ids, --remove-campaign-ids, or --remove-all-campaigns.")
 
     _api_call("sharedbudgets.update", [[{
         "id": args.budget_id,
@@ -109,8 +102,7 @@ def cmd_budget_update(args: argparse.Namespace) -> None:
 def cmd_budget_remove(args: argparse.Namespace) -> None:
     """Remove a shared budget."""
     if not args.confirm:
-        print("ERROR: Requires --confirm flag.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Requires --confirm flag.")
 
     _api_call("sharedbudgets.remove", [[args.budget_id]],
               getattr(args, "user_id", None))
@@ -139,12 +131,9 @@ def cmd_budget_check(args: argparse.Namespace) -> None:
     100 %.
     """
     if args.days < 1:
-        print("ERROR: --days must be >= 1.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("--days must be >= 1.")
     if not 0 < args.threshold <= 200:
-        print("ERROR: --threshold is a percentage of the daily budget (1-200).",
-              file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("--threshold is a percentage of the daily budget (1-200).")
 
     uid = getattr(args, "user_id", None)
     # Today is incomplete (the cap isn't reached yet) -> end at yesterday.

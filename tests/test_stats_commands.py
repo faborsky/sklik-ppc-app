@@ -27,7 +27,8 @@ class TestAccountStats(unittest.TestCase):
         row = json.loads(out)["report"][0]
         self.assertEqual(row["price"], 32885.32)
         self.assertEqual(row["conversionValue"], 171322.0)
-        self.assertEqual(row["pnoPct"], 19.2)
+        self.assertEqual(row["pno"], 0.192)
+        self.assertEqual(row["ctr"], 0.0062)
 
 
 class TestReportStats(unittest.TestCase):

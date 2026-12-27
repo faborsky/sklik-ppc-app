@@ -87,7 +87,7 @@ class TestGroupStatsRestriction(unittest.TestCase):
     def test_group_entity_ids_filters_by_group(self):
         rows = [{"id": 1, "group": {"id": 5}}, {"id": 2, "group": {"id": 6}},
                 {"id": 3, "group.id": 5}]
-        with mock.patch("sklik.api._fetch_all", return_value=rows):
+        with mock.patch("sklik.reports._fetch_all", return_value=rows):
             self.assertEqual(reports._group_entity_ids("keywords.list", "keywords", 5, None),
                              [1, 3])
 

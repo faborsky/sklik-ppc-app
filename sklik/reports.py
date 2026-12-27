@@ -1,12 +1,11 @@
 """Two-step report helper (createReport -> readReport)."""
 from __future__ import annotations
 
+import argparse
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sklik.api import _api_call, _list_page_size
-
-
+from sklik.api import _api_call, _fetch_all, _list_page_size
 
 # ---------------------------------------------------------------------------
 # Report helper (two-step: createReport → readReport)
@@ -42,7 +41,6 @@ STAT_COLUMNS = list(BASE_STAT_COLUMNS)
 # Granularity values the API's displayOptions.statGranularity accepts.
 STAT_GRANULARITIES = ["total", "daily", "weekly", "monthly", "quarterly", "yearly"]
 
-
 # Entities whose whitelist does NOT contain the whole shared base: their full
 # stat-column list. `patterns` (placements) lacks `ishContext`/`ishSum` —
 # whitelist read live 2026-11-19 from the 400 of a bogus column.
@@ -52,6 +50,18 @@ _ENTITY_STAT_COLUMNS = {
                  "conversions", "conversionValue", "transactions", "pno",
                  "missImpressions", "underLowerThreshold", "underForestThreshold",
                  "exhaustedBudget", "exhaustedBudgetShare", "stoppedBySchedule", "ish"],
+    # read live 2026-12-21: no `quality`
+    "retargeting": ["clicks", "impressions", "ctr", "avgCpc", "avgPos",
+                    "totalMoney", "impressionMoney", "clickMoney",
+                    "conversions", "conversionValue", "transactions", "pno",
+                    "missImpressions", "underLowerThreshold", "underForestThreshold",
+                    "exhaustedBudget", "exhaustedBudgetShare", "stoppedBySchedule", "ish"],
+    # read live 2026-12-21: no conversionValue / avgCpc / quality
+    "sitelinks": ["clicks", "impressions", "ctr", "avgPos",
+                  "totalMoney", "impressionMoney", "clickMoney",
+                  "conversions", "transactions", "pno",
+                  "missImpressions", "underLowerThreshold",
+                  "exhaustedBudget", "stoppedBySchedule", "ish"],
 }
 
 
@@ -131,6 +141,12 @@ def _read_report_rows(
     return rows[:limit] if limit is not None else rows
 
 
+_TODAY_STATS_WARNING = (
+    "Okno zahrnuje dnešek: je to neúplný den a jeho čísla ještě porostou."
+)
+_today_stats_warned = False
+
+
 def _reaches_today(date_to: str) -> bool:
     """True when the report window ends today or later (local date)."""
     try:
@@ -139,29 +155,36 @@ def _reaches_today(date_to: str) -> bool:
         return False
 
 
-_TODAY_STATS_WARNING = (
-    "Okno zahrnuje dnešek: je to neúplný den a jeho čísla ještě porostou."
-)
-_today_stats_warned = False
-
-
-def _warn_today_stats(
-    date_to: str, today: str | None = None, *, suffix: str = "", emit: bool = True,
-) -> str | None:
+def _warn_today_stats(date_to: str, *, suffix: str = "", emit: bool = True) -> str | None:
     """Warn once per process; always return the warning for an affected window."""
     global _today_stats_warned
-    try:
-        end = datetime.strptime(date_to, "%Y-%m-%d").date()
-        current = datetime.strptime(today, "%Y-%m-%d").date() if today else datetime.now().date()
-    except (ValueError, TypeError):
-        return None
-    if end < current:
+    if not _reaches_today(date_to):
         return None
     warning = _TODAY_STATS_WARNING + suffix
     if emit and not _today_stats_warned:
         print(f"⚠️  {warning}", file=sys.stderr)
     _today_stats_warned = True
     return warning
+
+
+def _stats_window(args: argparse.Namespace) -> tuple[str, str]:
+    """--date-from / --date-to of every statistics command; default = the last 30
+    complete days, i.e. ending yesterday (today is partial, see `_warn_today_stats`)."""
+    date_from, date_to = getattr(args, "date_from", None), getattr(args, "date_to", None)
+    if not date_to:
+        yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+        date_to = max(yesterday, date_from) if date_from else yesterday
+    if not date_from:
+        date_from = (datetime.strptime(date_to, "%Y-%m-%d") - timedelta(days=29)).strftime("%Y-%m-%d")
+    return date_from, date_to
+
+
+def _nested(r: dict, key: str) -> object:
+    """`group.id` of a report row; the API nests the parent or sends a flat key."""
+    head, _, tail = key.partition(".")
+    if tail and isinstance(r.get(head), dict):
+        return r[head].get(tail)
+    return r.get(key)
 
 
 def _fetch_report(
@@ -220,11 +243,9 @@ def _group_entity_ids(list_method: str, result_key: str, group_id: int,
     account that is hundreds of thousands of data points. `ids` (own entity
     IDs) IS honoured, so the group's IDs are listed first (deleted ones too:
     they can still carry stats in the window)."""
-    from sklik.api import _fetch_all
     rows = _fetch_all(list_method, {}, ["id", "group.id"], result_key, user_id)
     return [r["id"] for r in rows
-            if (r.get("group", {}).get("id") if isinstance(r.get("group"), dict)
-                else r.get("group.id")) == group_id]
+            if _nested(r, "group.id") == group_id]
 
 
 def _fetch_listing_report(
@@ -249,20 +270,3 @@ def _fetch_listing_report(
 
     return _read_report_rows(entity, report_id, total_count,
                              {"displayColumns": display_columns}, limit, user_id)
-
-
-def _window(args) -> tuple[str, str]:
-    """--date-from / --date-to, default the last 30 days ending yesterday."""
-    from datetime import datetime, timedelta
-    date_to = getattr(args, "date_to", None) or (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
-    date_from = getattr(args, "date_from", None) or (
-        datetime.strptime(date_to, "%Y-%m-%d") - timedelta(days=29)).strftime("%Y-%m-%d")
-    return date_from, date_to
-
-
-def _nested(r: dict, key: str):
-    """`group.id` from a report row, whether nested or flat."""
-    head, _, tail = key.partition(".")
-    if tail and isinstance(r.get(head), dict):
-        return r[head].get(tail)
-    return r.get(key)

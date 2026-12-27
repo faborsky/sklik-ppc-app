@@ -6,95 +6,183 @@ import os
 import sys
 
 import sklik.api as api
+import sklik.fenix as fenix
 from sklik import __version__
+from sklik.args import _add_bid_args
 from sklik.commands.account import (
-    cmd_account, cmd_api_limits, cmd_pulse,
-    cmd_credit, cmd_regions, cmd_autotagging, cmd_autotagging_update,
+    cmd_account,
     cmd_account_stats,
-)
-from sklik.commands.campaigns import (
-    cmd_campaigns, cmd_campaign_create, cmd_campaign_update,
-    cmd_campaign_remove, cmd_campaign_stats, cmd_campaign_targeting, cmd_change_check,
-    cmd_campaign_restore,
-)
-from sklik.commands.groups import (
-    cmd_groups, cmd_group_create, cmd_group_update, cmd_group_remove, cmd_group_stats,
-    cmd_group_restore,
-)
-from sklik.commands.keywords import (
-    cmd_keywords, cmd_keyword_create, cmd_keyword_create_batch, cmd_keyword_update,
-    cmd_keyword_remove, cmd_keyword_stats, cmd_keyword_restore, cmd_keyword_set,
-    cmd_negatives, cmd_negative_add, cmd_negative_add_batch, cmd_negative_remove,
+    cmd_api_limits,
+    cmd_autotagging,
+    cmd_autotagging_update,
+    cmd_credit,
+    cmd_pulse,
+    cmd_regions,
 )
 from sklik.commands.ads import (
-    cmd_ads, cmd_ad_create, cmd_combined_create, cmd_ad_update,
-    cmd_ad_replace, cmd_ad_remove, cmd_ad_stats, cmd_ad_restore,
+    cmd_ad_create,
+    cmd_ad_remove,
+    cmd_ad_replace,
+    cmd_ad_restore,
+    cmd_ad_stats,
+    cmd_ad_update,
+    cmd_ads,
+    cmd_combined_create,
 )
-from sklik.commands.research import cmd_suggest, cmd_suggest_stats, cmd_search_queries
-from sklik.commands.sitelinks import (
-    cmd_sitelinks, cmd_sitelink_create, cmd_sitelink_remove,
-    cmd_sitelink_update, cmd_sitelink_assign, cmd_sitelinks_assigned,
-    cmd_callouts, cmd_callout_create, cmd_callout_remove,
-    cmd_callout_assign, cmd_callouts_assigned,
-    cmd_sitelink_stats,
+from sklik.commands.banners import (
+    cmd_banner_create,
+    cmd_banner_download,
+    cmd_banner_formats,
+    cmd_banner_remove,
+    cmd_banner_restore,
+    cmd_banner_update,
+    cmd_banners,
+)
+from sklik.commands.budgets import (
+    cmd_budget_check,
+    cmd_budget_create,
+    cmd_budget_remove,
+    cmd_budget_update,
+    cmd_budgets,
+)
+from sklik.commands.campaigns import (
+    cmd_campaign_create,
+    cmd_campaign_remove,
+    cmd_campaign_restore,
+    cmd_campaign_stats,
+    cmd_campaign_targeting,
+    cmd_campaign_update,
+    cmd_campaigns,
+    cmd_change_check,
 )
 from sklik.commands.conversions import (
-    cmd_conversions, cmd_conversion_types, cmd_conversion_create,
-    cmd_conversion_update, cmd_conversion_remove,
+    cmd_conversion_create,
+    cmd_conversion_remove,
+    cmd_conversion_types,
+    cmd_conversion_update,
+    cmd_conversions,
+)
+from sklik.commands.display_targeting import (
+    cmd_targeting,
+    cmd_targeting_add,
+    cmd_targeting_categories,
+    cmd_targeting_exclude,
+    cmd_targeting_remove,
+    cmd_targeting_restore,
+    cmd_targeting_update,
+)
+from sklik.commands.fenix_sklik import (
+    cmd_fenix_accounts,
+    cmd_fenix_ad_create,
+    cmd_fenix_ad_update,
+    cmd_fenix_ads,
+    cmd_fenix_campaign_create,
+    cmd_fenix_campaign_update,
+    cmd_fenix_campaigns,
+    cmd_fenix_credit,
+    cmd_fenix_group_create,
+    cmd_fenix_group_update,
+    cmd_fenix_groups,
+    cmd_fenix_me,
+    cmd_fenix_negative_add,
+    cmd_fenix_negative_remove,
+    cmd_fenix_negatives,
+    cmd_fenix_sitelinks_account,
+    cmd_fenix_sitelinks_account_set,
+)
+from sklik.commands.groups import (
+    cmd_group_create,
+    cmd_group_remove,
+    cmd_group_restore,
+    cmd_group_stats,
+    cmd_group_update,
+    cmd_groups,
+)
+from sklik.commands.keywords import (
+    cmd_keyword_create,
+    cmd_keyword_create_batch,
+    cmd_keyword_remove,
+    cmd_keyword_restore,
+    cmd_keyword_set,
+    cmd_keyword_stats,
+    cmd_keyword_update,
+    cmd_keywords,
+    cmd_negative_add,
+    cmd_negative_add_batch,
+    cmd_negative_remove,
+    cmd_negatives,
+)
+from sklik.commands.lookalikes import (
+    cmd_lookalike_create,
+    cmd_lookalike_remove,
+    cmd_lookalike_restore,
+    cmd_lookalike_update,
+    cmd_lookalikes,
+)
+from sklik.commands.nakupy import (
+    cmd_feed_diagnostics,
+    cmd_feed_status,
+    cmd_nakupy_campaigns,
+    cmd_nakupy_item_stats,
+    cmd_nakupy_stats,
+    cmd_shop_items,
+)
+from sklik.commands.placements import (
+    cmd_placement_create,
+    cmd_placement_exclude,
+    cmd_placement_exclude_remove,
+    cmd_placement_exclude_restore,
+    cmd_placement_remove,
+    cmd_placement_stats,
+    cmd_placement_update,
+    cmd_placements,
+    cmd_placements_excluded,
+)
+from sklik.commands.research import cmd_search_queries, cmd_suggest, cmd_suggest_stats
+from sklik.commands.retargeting import (
+    cmd_retargeting,
+    cmd_retargeting_attach,
+    cmd_retargeting_attached,
+    cmd_retargeting_attached_update,
+    cmd_retargeting_combination_attach,
+    cmd_retargeting_combination_create,
+    cmd_retargeting_combination_detach,
+    cmd_retargeting_combination_remove,
+    cmd_retargeting_combination_update,
+    cmd_retargeting_combinations,
+    cmd_retargeting_combinations_attached,
+    cmd_retargeting_create,
+    cmd_retargeting_detach,
+    cmd_retargeting_exclude,
+    cmd_retargeting_exclude_remove,
+    cmd_retargeting_excluded,
+    cmd_retargeting_remove,
+    cmd_retargeting_stats,
+    cmd_retargeting_update,
 )
 from sklik.commands.sem import (
     SEM_EVENTS,
-    cmd_sem_status, cmd_sem_conversions, cmd_sem_conversion_create,
-    cmd_sem_conversion_update, cmd_sem_conversion_remove,
+    cmd_sem_conversion_create,
+    cmd_sem_conversion_remove,
+    cmd_sem_conversion_update,
+    cmd_sem_conversions,
+    cmd_sem_status,
 )
-from sklik.commands.retargeting import (
-    cmd_lookalikes, cmd_lookalike_create,
-    cmd_retargeting, cmd_retargeting_create, cmd_retargeting_update, cmd_retargeting_remove,
-    cmd_retargeting_attach, cmd_retargeting_detach, cmd_retargeting_attached,
-    cmd_retargeting_attached_update,
-    cmd_retargeting_exclude, cmd_retargeting_exclude_remove, cmd_retargeting_excluded,
-    cmd_lookalike_update, cmd_lookalike_remove, cmd_lookalike_restore,
-    cmd_retargeting_stats,
+from sklik.commands.sitelinks import (
+    cmd_callout_assign,
+    cmd_callout_create,
+    cmd_callout_remove,
+    cmd_callouts,
+    cmd_callouts_assigned,
+    cmd_sitelink_assign,
+    cmd_sitelink_create,
+    cmd_sitelink_remove,
+    cmd_sitelink_stats,
+    cmd_sitelink_update,
+    cmd_sitelinks,
+    cmd_sitelinks_assigned,
 )
-from sklik.commands.retargeting import (
-    cmd_retargeting_combinations, cmd_retargeting_combination_create,
-    cmd_retargeting_combination_update, cmd_retargeting_combination_remove,
-    cmd_retargeting_combination_attach, cmd_retargeting_combination_detach,
-    cmd_retargeting_combinations_attached,
-)
-from sklik.commands.banners import (
-    cmd_banner_formats, cmd_banners, cmd_banner_create, cmd_banner_download, cmd_banner_remove,
-    cmd_banner_update, cmd_banner_restore,
-)
-from sklik.commands.placements import (
-    cmd_placements, cmd_placement_stats, cmd_placement_create, cmd_placement_remove,
-    cmd_placement_update,
-    cmd_placements_excluded, cmd_placement_exclude, cmd_placement_exclude_remove,
-    cmd_placement_exclude_restore,
-)
-from sklik.commands.display_targeting import (
-    cmd_targeting_categories, cmd_targeting, cmd_targeting_add,
-    cmd_targeting_exclude, cmd_targeting_remove, cmd_targeting_restore, cmd_targeting_update,
-)
-from sklik.commands.budgets import (
-    cmd_budgets, cmd_budget_create, cmd_budget_update, cmd_budget_remove,
-    cmd_budget_check,
-)
-from sklik.commands.nakupy import (
-    cmd_feed_status, cmd_feed_diagnostics, cmd_nakupy_campaigns,
-    cmd_nakupy_stats, cmd_shop_items, cmd_nakupy_item_stats,
-)
-from sklik.commands.fenix_sklik import (
-    cmd_fenix_me, cmd_fenix_credit, cmd_fenix_accounts,
-    cmd_fenix_campaigns, cmd_fenix_groups, cmd_fenix_ads, cmd_fenix_negatives,
-    cmd_fenix_campaign_create, cmd_fenix_group_create, cmd_fenix_ad_create,
-    cmd_fenix_negative_add, cmd_fenix_negative_remove,
-    cmd_fenix_campaign_update, cmd_fenix_ad_update, cmd_fenix_group_update,
-)
-import sklik.fenix as fenix
 from sklik.reports import STAT_GRANULARITIES
-
-
 
 # ---------------------------------------------------------------------------
 # Visual signature — humans only. Printed ONLY when stdout is a TTY and the
@@ -142,7 +230,7 @@ def _print_banner() -> None:
 # so no command can silently disappear from the help.
 _GROUPS: list[tuple[str, tuple[str, ...]]] = [
     ("Účet & přehled", ("account", "api-limits", "pulse", "credit", "regions", "autotagging")),
-    ("Kampaně", ("campaign",)),
+    ("Kampaně", ("campaign", "change-check")),
     ("Sestavy", ("group",)),
     ("Klíčová slova & negativa", ("keyword", "negative")),
     ("Inzeráty (search)", ("ad", "combined-create")),
@@ -168,6 +256,7 @@ _FENIX_COMMANDS = frozenset({
     "nakupy-stats", "shop-items", "nakupy-item-stats",
     "fenix-me", "fenix-credit", "fenix-accounts",
     "fenix-campaigns", "fenix-groups", "fenix-ads", "fenix-negatives",
+    "fenix-sitelinks-account", "fenix-sitelinks-account-set",
     "fenix-campaign-create", "fenix-group-create", "fenix-ad-create",
     "fenix-negative-add", "fenix-negative-remove",
     "fenix-campaign-update", "fenix-ad-update", "fenix-group-update",
@@ -222,6 +311,15 @@ class _GroupedHelpFormatter(argparse.RawDescriptionHelpFormatter):
 # ---------------------------------------------------------------------------
 # CLI setup
 # ---------------------------------------------------------------------------
+
+def _add_fenix_stats_args(p: argparse.ArgumentParser) -> None:
+    """Statistics columns and the server-side filter of the fenix-* listings."""
+    p.add_argument("--date-from", help="Add statistics from YYYY-MM-DD (default 30 days ending yesterday)")
+    p.add_argument("--date-to", help="Add statistics up to YYYY-MM-DD (default yesterday)")
+    p.add_argument("--where", action="append", metavar="COLUMN:OP:VALUE",
+                   help="Only rows matching the statistics, repeatable (AND): pno:gt:0.25, "
+                        "totalMoney:gt:1000 (money in CZK, pno/ctr as fractions; gt/ge/lt/le)")
+
 
 def main() -> None:
     _print_banner()
@@ -862,11 +960,7 @@ def main() -> None:
         help="Change CPC / CPM / status of an audience attached to a group")
     p.add_argument("--list-id", type=int, required=True, help="Retargeting list ID")
     p.add_argument("--group-id", type=int, required=True, help="Group ID")
-    p.add_argument("--cpc", type=float, help="Max CPC in CZK")
-    p.add_argument("--default-cpc", action="store_true", help="Use the group's default CPC")
-    p.add_argument("--cpm", type=float, help="Max CPM in CZK")
-    p.add_argument("--default-cpm", action="store_true", help="Use the group's default CPM")
-    p.add_argument("--status", choices=["active", "suspend"], help="Status")
+    _add_bid_args(p)
     p.add_argument("--json", **json_kwargs)
 
     # --- retargeting-detach ---
@@ -1043,11 +1137,7 @@ def main() -> None:
     p = subparsers.add_parser("placement-update",
                               help="Change CPC / CPM / status of a placement pattern")
     p.add_argument("--pattern-id", type=int, required=True, help="Pattern ID (from `placements`)")
-    p.add_argument("--cpc", type=float, help="Max CPC in CZK")
-    p.add_argument("--default-cpc", action="store_true", help="Use the group's default CPC")
-    p.add_argument("--cpm", type=float, help="Max CPM in CZK")
-    p.add_argument("--default-cpm", action="store_true", help="Use the group's default CPM")
-    p.add_argument("--status", choices=["active", "suspend"], help="Status")
+    _add_bid_args(p)
     p.add_argument("--json", **json_kwargs)
 
     # --- placement-remove ---
@@ -1138,11 +1228,7 @@ def main() -> None:
         help="Change CPC / CPM / status of a targeting entry (interest, theme, intend)")
     p.add_argument("--type", **type_kwargs)
     p.add_argument("--id", type=int, required=True, help="Targeting entry ID (from `targeting`)")
-    p.add_argument("--cpc", type=float, help="Max CPC in CZK")
-    p.add_argument("--default-cpc", action="store_true", help="Use the group's default CPC")
-    p.add_argument("--cpm", type=float, help="Max CPM in CZK")
-    p.add_argument("--default-cpm", action="store_true", help="Use the group's default CPM")
-    p.add_argument("--status", choices=["active", "suspend"], help="Status")
+    _add_bid_args(p)
     p.add_argument("--json", **json_kwargs)
 
     p = subparsers.add_parser(
@@ -1358,16 +1444,34 @@ def main() -> None:
     p = subparsers.add_parser(
         "fenix-campaigns", help="List campaigns (Fénix; --json = raw payload, money in haléře)")
     p.add_argument("--status", choices=["active", "suspend"], help="Filter by status")
+    _add_fenix_stats_args(p)
     p.add_argument("--json", **json_kwargs)
 
     p = subparsers.add_parser(
         "fenix-groups", help="List a campaign's ad groups (Fénix; --json money in haléře)")
     p.add_argument("--campaign-id", type=int, required=True, help="Campaign ID")
+    _add_fenix_stats_args(p)
     p.add_argument("--json", **json_kwargs)
 
     p = subparsers.add_parser("fenix-ads", help="List a group's ads (Fénix)")
     p.add_argument("--campaign-id", type=int, required=True, help="Campaign ID")
     p.add_argument("--group-id", type=int, required=True, help="Group ID")
+    _add_fenix_stats_args(p)
+    p.add_argument("--json", **json_kwargs)
+
+    p = subparsers.add_parser(
+        "fenix-sitelinks-account", help="Sitelinks and callouts of the whole account, which DRAK cannot read (Fénix)")
+    p.add_argument("--json", **json_kwargs)
+
+    p = subparsers.add_parser(
+        "fenix-sitelinks-account-set",
+        help="Set the account-level sitelinks / callouts; shows BEFORE and AFTER (Fénix)")
+    p.add_argument("--ids", help="New complete set, comma-separated IDs (REPLACES the current one)")
+    p.add_argument("--add", help="IDs to add to the current set")
+    p.add_argument("--remove", help="IDs to remove from the current set")
+    p.add_argument("--clear", action="store_true", help="Remove every account-level sitelink and callout")
+    p.add_argument("--confirm", action="store_true", help="Required for the real write")
+    p.add_argument("--dry-run", action="store_true", help="Local preview: reads the current set, sends nothing")
     p.add_argument("--json", **json_kwargs)
 
     p = subparsers.add_parser(
@@ -1679,6 +1783,8 @@ def main() -> None:
         "fenix-groups": cmd_fenix_groups,
         "fenix-ads": cmd_fenix_ads,
         "fenix-negatives": cmd_fenix_negatives,
+        "fenix-sitelinks-account": cmd_fenix_sitelinks_account,
+        "fenix-sitelinks-account-set": cmd_fenix_sitelinks_account_set,
         "fenix-campaign-create": cmd_fenix_campaign_create,
         "fenix-group-create": cmd_fenix_group_create,
         "fenix-ad-create": cmd_fenix_ad_create,

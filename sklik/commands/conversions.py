@@ -2,17 +2,14 @@
 from __future__ import annotations
 
 import argparse
-import json
-import sys
-from datetime import datetime, timedelta
 
-from sklik.api import _api_call, _fail, _fail_msg, _is_sem_blocked
+from sklik.api import _api_call, _fail_msg
 from sklik.formatting import (
-    _czk_to_halere, _halere_to_czk, _format_money,
-    _output_json, _convert_stats_to_czk,
+    _czk_to_halere,
+    _format_money,
+    _halere_to_czk,
+    _output_json,
 )
-from sklik.reports import _fetch_report, STAT_COLUMNS
-
 
 
 def cmd_conversions(args: argparse.Namespace) -> None:
@@ -104,8 +101,7 @@ def cmd_conversion_update(args: argparse.Namespace) -> None:
         update["color"] = args.color
 
     if len(update) == 1:
-        print("ERROR: No fields to update. Use --name, --value, or --color.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("No fields to update. Use --name, --value, or --color.")
 
     _api_call("conversions.update", [[update]], getattr(args, "user_id", None))
     if args.json:
@@ -117,8 +113,7 @@ def cmd_conversion_update(args: argparse.Namespace) -> None:
 def cmd_conversion_remove(args: argparse.Namespace) -> None:
     """Remove a conversion definition."""
     if not args.confirm:
-        print("ERROR: Requires --confirm flag.", file=sys.stderr)
-        sys.exit(1)
+        _fail_msg("Requires --confirm flag.")
 
     _api_call("conversions.remove", [[args.conversion_id]], getattr(args, "user_id", None))
     if args.json:

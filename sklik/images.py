@@ -8,14 +8,13 @@ import requests
 
 from sklik.api import _fail_msg
 
-
-
 # ---------------------------------------------------------------------------
 # Commands — Image banners (context/display network)
 # ---------------------------------------------------------------------------
 # banners.create takes the image bytes directly in `file` (base64 over JSON),
 # so the CLI accepts either a local path or a public URL and encodes it. Allowed
 # formats/sizes come from images.constraints.list (e.g. 300×300, 728×90; ≤250 KB).
+
 
 def _load_image_b64(src: str) -> str:
     """Read an image from a local path or http(s) URL and return base64 bytes."""

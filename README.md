@@ -161,7 +161,7 @@ Příkazy se spouští přes `run.sh` (sám aktivuje venv):
 - **`--json`**: strojově čitelný výstup (použij při parsování). Funguje za příkazem i před ním (`--json campaigns`).
 - **`--confirm`**: povinný u všech mazacích operací (`*-remove`).
 - Filtry `--campaign-id` / `--group-id` / `--status` se aplikují na straně klienta (API je v restriction nepodporuje).
-- Výchozí rozsah statistik je posledních 30 dní.
+- Výchozí rozsah všech statistik je posledních 30 celých dní, tedy do včerejška. Když okno sahá na dnešek, CLI upozorní, že je den neúplný.
 
 ### Účet
 
@@ -188,7 +188,7 @@ Souhrn celého účtu **jedním voláním**, místo řetězení `account` + `cam
 | Příkaz | Klíčové přepínače |
 |--------|-------------------|
 | `pulse` | `--days N` (default 7, okno končí včera), `--include-today` (okno `--days` končí dnes, s neúplným dneškem), `--date-from`/`--date-to` (přebijí `--days`), `--no-compare` (vynechá delty, o 1 API volání míň), `--json` |
-| `account-stats` | `--date-from`, `--date-to` (výchozí 30 dní končících včerejškem), `--granularity …`, `--no-zbozi`, `--no-fulltext`, `--no-context`, `--by-conversion`, `--json`. Statistiky celého účtu jedním voláním (`client.stats`), výchozí včetně Zboží: součty sedí s `pulse`. Peníze v Kč, `ctr` v %, `pnoPct` v %. Rozpad podle konverzí pokrývá jen vyhledávání a obsah, ne Zboží |
+| `account-stats` | `--date-from`, `--date-to` (výchozí 30 dní končících včerejškem), `--granularity …`, `--no-zbozi`, `--no-fulltext`, `--no-context`, `--by-conversion`, `--json`. Statistiky celého účtu jedním voláním (`client.stats`), výchozí včetně Zboží: součty sedí s `pulse`. Peníze v Kč, `ctr` a `pno` jako zlomek 0-1. Rozpad podle konverzí pokrývá jen vyhledávání a obsah, ne Zboží |
 
 ```bash
 ./run.sh pulse                 # posledních 7 celých dní do včerejška vs předchozích 7
@@ -519,9 +519,11 @@ Token potřebuje úroveň přístupu **`rw`** pro zápis (volí se při generov�
 | `fenix-me` | `--json`. Za koho token jedná a jaká má oprávnění (scopes) |
 | `fenix-credit` | `--json`. Kredit účtu v Kč; u klienta agentury limit od agentury |
 | `fenix-accounts` | `--json`. Účty dostupné tokenu (ID pro `--user-id`, úroveň přístupu) |
-| `fenix-campaigns` | `--status active\|suspend`, `--json`. Ukazuje i počet vyloučených webů (`Excl`), v `--json` celý seznam |
-| `fenix-groups` | `--campaign-id`, `--json` |
-| `fenix-ads` | `--campaign-id`, `--group-id`, `--json` |
+| `fenix-campaigns` | `--status active\|suspend`, `--date-from`, `--date-to`, `--where`, `--json`. Ukazuje i počet vyloučených webů (`Excl`), v `--json` celý seznam |
+| `fenix-groups` | `--campaign-id`, `--date-from`, `--date-to`, `--where`, `--json` |
+| `fenix-ads` | `--campaign-id`, `--group-id`, `--date-from`, `--date-to`, `--where`, `--json` |
+| `fenix-sitelinks-account` | `--json`. Sitelinky a popisky přiřazené celému účtu (DRAK zná jen kampaň a sestavu) |
+| `fenix-sitelinks-account-set` | `--ids "1,2"` (nahradí celou sadu), `--add`, `--remove`, `--clear`, `--dry-run`, `--confirm`, `--json`. Zápis nahrazuje celou sadu, proto si vždy nejdřív přečte současnou a vypíše stav PŘED a PO |
 | `fenix-negatives` | `--campaign-id`, `--group-id` (bez něj = úroveň kampaně), `--network fulltext\|context`, `--json`. Výpis ukazuje i síť |
 | `fenix-campaign-create` | `--name`, `--day-budget` (Kč), `--type fulltext\|context\|product`, `--status` (výchozí `suspend`), `--ad-selection`, `--dry-run`, `--json` |
 | `fenix-group-create` | `--campaign-id`, `--name`, `--cpc` nebo `--cpm` (Kč), `--status`, `--dry-run`, `--json` |
@@ -587,6 +589,7 @@ Datum se posílá bez času; API ho uloží jako půlnoc místního času (`2026
 ./run.sh fenix-me
 ./run.sh fenix-campaign-create --name "Search - Brand" --day-budget 250 --dry-run
 ./run.sh fenix-campaign-create --name "Search - Brand" --day-budget 250
+./run.sh fenix-campaigns --where pno:gt:0.25 --where totalMoney:gt:1000   # drahé kampaně za 30 dní
 ./run.sh fenix-negatives --campaign-id 123           # vylučující slova kampaně (DRAK neumí)
 
 # Měření a publika

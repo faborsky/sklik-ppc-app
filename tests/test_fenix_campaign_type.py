@@ -26,7 +26,7 @@ class CampaignTypeLookup(unittest.TestCase):
     def test_sends_the_id_filter_not_a_single_ids(self):
         with mock.patch.object(fenix_sklik.fenix, "call",
                                return_value={"items": [{"id": 42, "type": "context"}]}) as call:
-            self.assertEqual(fenix_sklik._campaign_type(42), "context")
+            self.assertEqual(fenix_sklik._campaign_info(42)["type"], "context")
         method, path, params = call.call_args.args[:3]
         self.assertEqual((method, path), ("GET", "/sklik/campaigns/"))
         self.assertEqual(params.get("id"), 42)
@@ -36,7 +36,7 @@ class CampaignTypeLookup(unittest.TestCase):
     def test_ignores_other_campaigns_in_the_answer(self):
         items = [{"id": 7, "type": "fulltext"}, {"id": 42, "type": "product"}]
         with mock.patch.object(fenix_sklik.fenix, "call", return_value={"items": items}):
-            self.assertEqual(fenix_sklik._campaign_type(42), "product")
+            self.assertEqual(fenix_sklik._campaign_info(42)["type"], "product")
 
     def test_unknown_campaign_fails_cleanly(self):
         api.set_json_output(True)
@@ -44,7 +44,7 @@ class CampaignTypeLookup(unittest.TestCase):
         with mock.patch.object(fenix_sklik.fenix, "call", return_value={"items": []}), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit):
-                fenix_sklik._campaign_type(999)
+                fenix_sklik._campaign_info(999)
         self.assertIn("999", out.getvalue())
 
 

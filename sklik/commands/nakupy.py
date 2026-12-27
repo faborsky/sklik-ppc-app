@@ -35,6 +35,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import sklik.fenix as fenix
 from sklik.api import _fail_msg
 from sklik.formatting import _output_json
+from sklik.reports import _stats_window
 
 _SPLIT_CHOICES = ("deviceType", "webType", "productType", "conversionId")
 
@@ -317,8 +318,7 @@ def _merge_sums(all_sums: list[dict]) -> dict:
 def cmd_nakupy_stats(args: argparse.Namespace) -> None:
     """Shopping statistics, split by placement/device/auction type or category."""
     premise = _premise(args)
-    date_from = args.date_from or (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-    date_to = args.date_to or datetime.now().strftime("%Y-%m-%d")
+    date_from, date_to = _stats_window(args)
 
     body: dict = {"format": ["json"], "granularity": args.granularity}
     if args.by_category:
@@ -494,9 +494,7 @@ def _merge_items(rows: list[dict]) -> list[dict]:
 def cmd_nakupy_item_stats(args: argparse.Namespace) -> None:
     """Per-product statistics: which items cost money without converting."""
     premise = _premise(args)
-    date_to = args.date_to or datetime.now().strftime("%Y-%m-%d")
-    date_from = args.date_from or (datetime.strptime(date_to, "%Y-%m-%d")
-                                   - timedelta(days=29)).strftime("%Y-%m-%d")
+    date_from, date_to = _stats_window(args)
 
     chunks = _date_chunks(date_from, date_to)
     stats: list[dict] = []
