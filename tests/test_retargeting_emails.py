@@ -102,6 +102,43 @@ class TestEmailWrites(unittest.TestCase):
         self.assertTrue(all(p[0]["retargetingListId"] == 7 for _, p in sends))
         self.assertEqual(json.loads(out), {"listId": 7, "sent": 2500, "rejected": 0})
 
+    def test_busy_batch_is_retried(self):
+        answers = [{"status": 406, "diagnostics": [{"id": "rus_process_is_already_running"}]}, {}]
+        calls = []
+
+        def fake(method, params=None, uid=None, **kw):
+            calls.append(method)
+            if method == "retargeting.email.contractCondition.check":
+                return {"contractAccepted": True}
+            return answers.pop(0)
+        with mock.patch.object(rt, "_api_call", side_effect=fake), mock.patch.object(rt.time, "sleep") as sl:
+            out, err, code = run(rt.cmd_retargeting_email_add, ns(list_id=7, emails="a@b.cz"))
+        self.assertIsNone(code)
+        self.assertEqual(calls.count("retargeting.emails.addEmail"), 2)
+        sl.assert_called_once_with(10)
+        self.assertNotIn("a@b.cz", out + err)
+
+    def test_failed_batch_reports_how_many_were_sent(self):
+        answers = [{}, {"status": 406, "statusMessage": "Bad values", "diagnostics": [{"id": "other"}]}]
+
+        def fake(method, params=None, uid=None, **kw):
+            if method == "retargeting.email.contractCondition.check":
+                return {"contractAccepted": True}
+            return answers.pop(0)
+        emails = ",".join(f"user{i}@firma.cz" for i in range(1500))
+        with mock.patch.object(rt, "_api_call", side_effect=fake):
+            out, err, code = run(rt.cmd_retargeting_email_add, ns(list_id=7, emails=emails))
+        self.assertEqual(code, 1)
+        res = json.loads(out)["error"]
+        self.assertEqual((res["sentBeforeFailure"], res["total"], res["failedBatch"]), (1000, 1500, 2))
+
+    def test_empty_terms_answer_counts_as_not_accepted(self):
+        fake, calls = terms(None)
+        with mock.patch.object(rt, "_api_call", side_effect=fake):
+            _, _, code = run(rt.cmd_retargeting_email_add, ns(list_id=7, emails="a@b.cz"))
+        self.assertEqual(code, 1)
+        self.assertNotIn("retargeting.emails.addEmail", [m for m, _ in calls])
+
     def test_addresses_are_never_printed(self):
         fake, _ = terms()
         for as_json in (True, False):

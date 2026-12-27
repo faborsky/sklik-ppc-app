@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
+import time
 
 from sklik.api import (
     _api_call,
@@ -232,9 +234,11 @@ def _read_emails(args: argparse.Namespace) -> tuple[list[str], int]:
     return valid, rejected
 
 
-def _email_terms_accepted(uid: int | None) -> bool | None:
+def _email_terms_accepted(uid: int | None) -> bool:
+    """True only when the API says the terms are accepted; an answer without
+    `contractAccepted` counts as NOT accepted, so a write is never attempted blind."""
     data = _api_call("retargeting.email.contractCondition.check", [], uid)
-    return data.get("contractAccepted")
+    return data.get("contractAccepted") is True
 
 
 def _require_email_terms(uid: int | None) -> None:
@@ -317,14 +321,43 @@ def cmd_retargeting_email_update(args: argparse.Namespace) -> None:
         print(f"E-mail audience {args.list_id} updated.")
 
 
+# Sklik processes one e-mail upload per list at a time; a batch sent while the
+# previous one is still being processed is refused with this diagnostic.
+_EMAIL_BUSY = "rus_process_is_already_running"
+_EMAIL_BUSY_WAITS = (10, 20, 40)   # seconds before each retry of a refused batch
+
+
 def _send_emails(method: str, args: argparse.Namespace) -> tuple[int, int]:
+    """Send the addresses in batches of _EMAIL_CHUNK. A batch refused because the
+    previous upload is still running is retried after a pause; any other failure
+    stops and says how many addresses had already been sent (those stay sent)."""
     uid = getattr(args, "user_id", None)
     _require_email_terms(uid)
     emails, rejected = _read_emails(args)
-    for i in range(0, len(emails), _EMAIL_CHUNK):
-        _api_call(method, [{"retargetingListId": args.list_id,
-                            "emails": emails[i:i + _EMAIL_CHUNK]}], uid)
-    return len(emails), rejected
+    total, sent = len(emails), 0
+    batches = range(0, total, _EMAIL_CHUNK)
+    for n, i in enumerate(batches, 1):
+        chunk = emails[i:i + _EMAIL_CHUNK]
+        waits = list(_EMAIL_BUSY_WAITS)
+        while True:
+            data = _api_call(method, [{"retargetingListId": args.list_id, "emails": chunk}],
+                             uid, _soft=True)
+            if data.get("status") in (None, 200, 206):
+                break
+            busy = _EMAIL_BUSY in json.dumps(data.get("diagnostics") or "", ensure_ascii=False)
+            if busy and waits:
+                wait = waits.pop(0)
+                print(f"NOTE: batch {n}/{len(batches)} refused ({_EMAIL_BUSY}) — the previous upload "
+                      f"is still being processed; retrying in {wait} s.", file=sys.stderr)
+                time.sleep(wait)
+                continue
+            _fail_msg(f"Batch {n}/{len(batches)} failed ({data.get('status')} "
+                      f"{data.get('statusMessage') or ''}). {sent} of {total} addresses had already "
+                      f"been sent and stay in the list; the remaining {total - sent} were not sent.",
+                      sentBeforeFailure=sent, total=total, failedBatch=n,
+                      diagnostics=data.get("diagnostics"))
+        sent += len(chunk)
+    return sent, rejected
 
 
 def cmd_retargeting_email_add(args: argparse.Namespace) -> None:

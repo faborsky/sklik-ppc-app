@@ -427,6 +427,8 @@ Seznamy zákaznických e-mailů, např. high-value zákazníci vyexportovaní z 
 
 > Bez přijatých podmínek e-mailového retargetingu (ve webovém rozhraní Skliku) zápisy selžou, CLI to kontroluje předem. Adresy se před odesláním ořežou, převedou na malá písmena a deduplikují, posílají se po 1 000. Dokumentace API neuvádí, zda mají být hashované, ani limit na jedno volání. CLI adresy nikdy nevypisuje, jen počty (nevalidní položky, třeba hlavičku CSV, přeskočí a spočítá). **GDPR:** použití zákaznických e-mailů v reklamě musí krýt souhlas nebo oprávněný zájem v podmínkách e-shopu.
 
+> **Adresy předávej přes `--file`, ne `--emails`**: adresy zákazníků pak nezůstanou v historii shellu. Posílají se po 1 000. Když Sklik dávku odmítne, protože ještě zpracovává předchozí (`rus_process_is_already_running`), CLI počká a zkusí to znovu (10, 20 a 40 s). Při jiné chybě vypíše, kolik adres už odešlo, ty v seznamu zůstanou.
+
 ### Obrázkové bannery
 
 Statické bannery (jpg/png/gif) pro obsahovou síť. Pro HTML5 bannery použij jiný nástroj, tady jde o statické formáty.
