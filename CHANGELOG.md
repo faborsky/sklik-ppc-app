@@ -100,6 +100,12 @@ Přispěl grunapavel-dev. Nálezy z práce na účtech (říjen a listopad 2026)
 
 - **NOVÉ: `change-check --change-date D`** porovná kampaně (včetně Nákupů) a celý účet před změnou nabídek nebo rozpočtů (`--before-days`, výchozí 7) a po ní (do `--date-to`, výchozí včera). Čísla jsou za den, aby šla srovnat různě dlouhá okna. PNO počítá z `totalMoney` a `conversionValue` a v `--json` ho vrací jako zlomek 0-1 (sloupec `pno` z API je v procentech). Hlásí pojistku: kolik posledních dní po sobě je PNO nad `--pno-limit` (25 %), a při `--streak-days` (3) ji označí. Den s útratou bez hodnoty konverzí se počítá jako nad limitem.
 
+## [Nevydáno] — `fenix-group-update`
+
+
+- **NOVÉ: `fenix-group-update`**: úprava sestavy přes Fénix (název, stav, max. CPC a CPM, frekvenční strop sestavy včetně minimálního odstupu zobrazení) s `--dry-run`.
+- Ověřeno živě na pozastavené testovací sestavě: zápis názvu, CPC i stropu funguje. Dvě omezení API: **strop sestavy nejde odebrat** (Fénix `capping: null` vrátí 204 a nic nezmění, DRAK odmítne 0 i null) a **náhled se stropem končí HTTP 500**, proto `--dry-run` ověří jen ostatní pole a upozorní na to.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).
