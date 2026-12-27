@@ -188,6 +188,7 @@ Souhrn celého účtu **jedním voláním**, místo řetězení `account` + `cam
 | Příkaz | Klíčové přepínače |
 |--------|-------------------|
 | `pulse` | `--days N` (default 7, okno končí včera), `--include-today` (okno `--days` končí dnes, s neúplným dneškem), `--date-from`/`--date-to` (přebijí `--days`), `--no-compare` (vynechá delty, o 1 API volání míň), `--json` |
+| `account-stats` | `--date-from`, `--date-to` (výchozí 30 dní končících včerejškem), `--granularity …`, `--no-zbozi`, `--no-fulltext`, `--no-context`, `--by-conversion`, `--json`. Statistiky celého účtu jedním voláním (`client.stats`), výchozí včetně Zboží: součty sedí s `pulse`. Peníze v Kč, `ctr` v %, `pnoPct` v %. Rozpad podle konverzí pokrývá jen vyhledávání a obsah, ne Zboží |
 
 ```bash
 ./run.sh pulse                 # posledních 7 celých dní do včerejška vs předchozích 7
@@ -311,6 +312,7 @@ Výpis přes `ads` (`adType: combined`), statistiky přes `ad-stats`, smazání 
 | `sitelink-remove` | `--sitelink-id`, `--confirm`, `--json` |
 | `sitelink-assign` | `--campaign-id` **nebo** `--group-id`, `--sitelink-ids "1,2,3"` (`""` = odpojit vše), `--json` |
 | `sitelinks-assigned` | `--campaign-id` **nebo** `--group-id`, `--json`. Co je aktuálně přiřazené |
+| `sitelink-stats` | `--campaign-id`, `--group-id`, `--date-from`, `--date-to` (výchozí 30 dní končících včerejškem), `--granularity …`, `--with-zero`, `--json`. Výkon sitelinků a popisků po přiřazeních (`kind`: sitelink / callout). Report nemá hodnotu konverzí |
 
 > **`sitelink-assign` NAHRAZUJE celou sadu** přiřazených sitelinků kampaně/sestavy, vždy pošli kompletní seznam, ne jen přírůstek. Přiřazené popisky ponechá (od 1.12.0, dřív je smazal). **Přejmenování sitelinku (`sitelink-update --name`) vytvoří NOVÉ ID** (server dělá remove+create), CLI nové ID vypíše; změna `--url` ID zachová.
 
@@ -380,6 +382,7 @@ Konverze = pojmenovaná definice cílové akce (nákup, registrace…) a její h
 | `lookalike-restore` | `--list-id "1,2"`, `--json` |
 | `retargeting-attached-update` | `--list-id`, `--group-id`, `--cpc` / `--default-cpc` (výchozí CPC sestavy), `--cpm` / `--default-cpm`, `--status active\|suspend`, `--json`. CPC, CPM a stav publika napojeného na sestavu |
 | `retargeting-attached` | `--group-id` (bez něj všechny sestavy), `--json`. Co je kde napojené |
+| `retargeting-stats` | `--campaign-id`, `--group-id`, `--date-from`, `--date-to` (výchozí 30 dní končících včerejškem), `--granularity …`, `--with-zero`, `--json`. Výkon publik napojených na sestavy, řádek = publikum × sestava (report `retargeting`) |
 | `retargeting-exclude` | `--list-id`, `--campaign-id` **nebo** `--group-id`, `--json`. Vyloučí publikum (negativní retargeting) |
 | `retargeting-exclude-remove` | `--list-id`, `--campaign-id`/`--group-id`, `--confirm`, `--json` |
 | `retargeting-excluded` | `--campaign-id`/`--group-id` (bez nich vše na obou úrovních), `--json` |

@@ -81,6 +81,14 @@ Přispěl grunapavel-dev. Nálezy z práce na účtech (říjen a listopad 2026)
 
 - **NOVÉ: `campaign-create --dry-run` a `campaign-update --dry-run`** pošlou stejný payload do `campaigns.check`. Sklik ho ověří a nic nezapíše. Chybu vrátí i s názvem pole, např. `campaign_dayBudget_is_too_low`. Ověřeno živě na testovací kampani: rozpočet ani kampaně se nezměnily.
 
+## [Nevydáno] — statistiky účtu, publik a sitelinků
+
+
+- **NOVÉ: `account-stats`**: statistiky celého účtu jedním voláním (`client.stats`), výchozí včetně Zboží. Ověřeno živě: součty sedí s `pulse` na korunu. Volitelně bez Zboží, vyhledávání nebo obsahu a rozpad podle konverzí.
+- **NOVÉ: `retargeting-stats`**: výkon publik napojených na sestavy (náklady, prokliky, konverze, hodnota).
+- **NOVÉ: `sitelink-stats`**: výkon sitelinků a popisků po přiřazeních ke kampaním a sestavám.
+- Pozor na jednotky u `client.stats`: všechny peníze jsou tam v haléřích včetně hodnoty konverzí a `ctr` je v procentech. CLI je převádí na Kč.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).

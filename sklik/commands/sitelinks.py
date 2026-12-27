@@ -346,3 +346,51 @@ def cmd_callouts_assigned(args: argparse.Namespace) -> None:
         print("-" * 55)
         for s in callouts:
             print(f"{s.get('id') or '':<12} {s.get('name') or '':<30} {s.get('status') or ''}")
+
+
+# readReport whitelist of the `sitelinks` report, read live 2026-12-21: no
+# conversionValue / avgCpc / quality.
+_SITELINK_STAT_COLUMNS = ["clicks", "impressions", "ctr", "avgPos", "totalMoney", "clickMoney",
+                          "impressionMoney", "conversions", "transactions", "pno",
+                          "missImpressions", "exhaustedBudget", "underLowerThreshold",
+                          "stoppedBySchedule", "ish"]
+
+
+def cmd_sitelink_stats(args: argparse.Namespace) -> None:
+    """Performance per sitelink / callout assignment — sitelinks.createReport.
+
+    The report needs a `type` restriction (`campaign` and/or `group`); without
+    one it comes back empty (docs/api-notes.md). One row per sitelink × place."""
+    from sklik.reports import _nested, _window
+    from sklik.formatting import _convert_stats_to_czk, _format_share, _format_stat_date
+    date_from, date_to = _window(args)
+    gran = getattr(args, "granularity", "total")
+    level = ["group"] if args.group_id else (["campaign"] if args.campaign_id else ["campaign", "group"])
+    cols = ["id", "name", "url", "status", "campaign.id", "campaign.name",
+            "group.id", "group.name"] + _SITELINK_STAT_COLUMNS
+    report = _fetch_report("sitelinks", {"type": level, "isDeleted": False}, date_from, date_to,
+                           cols, granularity=gran, user_id=getattr(args, "user_id", None))
+    if args.campaign_id:
+        report = [r for r in report if _nested(r, "campaign.id") == args.campaign_id]
+    if args.group_id:
+        report = [r for r in report if _nested(r, "group.id") == args.group_id]
+    if not args.with_zero:
+        report = [r for r in report if any((s.get("impressions") or 0) for s in r.get("stats", []))]
+    for r in report:
+        r["kind"] = "sitelink" if r.get("url") else "callout"
+        if "stats" in r:
+            r["stats"] = _convert_stats_to_czk(r["stats"])
+    if args.json:
+        _output_json(report)
+        return
+    if not report:
+        print("No sitelink data (rows without impressions are hidden; --with-zero shows them).")
+        return
+    print(f"Sitelink stats ({date_from} — {date_to}):\n")
+    for r in report:
+        place = _nested(r, "group.name") or _nested(r, "campaign.name") or ""
+        print(f"  [{r['kind']}] {r.get('name', '')} (ID {r.get('id')}, {place})")
+        for s in r.get("stats", []):
+            print(f"    {_format_stat_date(s, gran)}Clicks: {s.get('clicks', 0)}  Impr: {s.get('impressions', 0)}  "
+                  f"CTR: {_format_share(s.get('ctr'))}  Cost: {s.get('totalMoney') or 0} Kč  "
+                  f"Conv: {s.get('conversions', 0)}")
