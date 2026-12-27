@@ -2,6 +2,12 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
+## [Nevydáno] — statistiky včetně dneška
+
+Přispěl grunapavel-dev.
+
+- **OPRAVENO: statistiky za dnešek.** Okno jen s dneškem končilo chybou `400` („current day statistics aren't wanted“), denní rozpad končící dneškem taky. Okno s celkovým součtem končící dneškem dnešek **potichu vynechalo**: výchozích „posledních 30 dní“ i `pulse` za 7 dní tak počítaly o den méně, než hlásily. `_fetch_report` teď pošle `includeCurrentDayStats: true`, kdykoli okno končí dneškem. Dnešek je neúplný den, `pulse` na to dál upozorní.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).

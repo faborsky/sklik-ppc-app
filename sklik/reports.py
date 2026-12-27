@@ -1,6 +1,8 @@
 """Two-step report helper (createReport -> readReport)."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from sklik.api import _api_call, _list_page_size
 
 
@@ -89,6 +91,14 @@ def _read_report_rows(
     return rows[:limit] if limit is not None else rows
 
 
+def _reaches_today(date_to: str) -> bool:
+    """True when the report window ends today or later (local date)."""
+    try:
+        return datetime.strptime(date_to, "%Y-%m-%d").date() >= datetime.now().date()
+    except (TypeError, ValueError):
+        return False
+
+
 def _fetch_report(
     entity: str,
     restriction: dict,
@@ -108,6 +118,11 @@ def _fetch_report(
     display_opts: dict = {
         "statGranularity": granularity,
     }
+    # A window that reaches today needs includeCurrentDayStats: without it the API
+    # answers 400 ("current day statistics aren't wanted") — seen live 2026-12-18
+    # for a today-only window and for a daily split ending today.
+    if _reaches_today(date_to):
+        display_opts["includeCurrentDayStats"] = True
 
     create_data = _api_call(f"{entity}.createReport", [restriction_with_dates, display_opts], user_id)
     report_id = create_data["reportId"]
