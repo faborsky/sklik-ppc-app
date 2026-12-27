@@ -70,6 +70,12 @@ Přispěl grunapavel-dev. Nálezy z práce na účtech (říjen a listopad 2026)
 
 - **NOVÉ: `retargeting --detail`** doplní k seznamům velikost publika (`users`), délku členství a podmínky URL přes `retargeting.lists.get` (po 100 ID). `retargeting.lists.list` velikost nevrací. DRTG seznamy návštěvníků produktů a seznamy z SEM konverzí API nevrací vůbec, jejich velikost ukáže jen webový Sklik.
 
+## [Nevydáno] — CPC a stav umístění, cílení a publik bez mazání
+
+
+- **NOVÉ: `placement-update`, `targeting-update` (`--type interest|theme|intend`) a `retargeting-attached-update`** mění CPC, CPM a stav (aktivní / pozastaveno) umístění, položky cílení a publika napojeného na sestavu. Dřív to šlo jen smazat a založit znovu, a to u cílení naráží na `409 entity_already_exists`. `--default-cpc` / `--default-cpm` vrátí výchozí hodnotu sestavy.
+- Ověřeno živě na pozastavené testovací sestavě. Všechny tři úpravy prošly a čtení je potvrdilo, test je uklizený.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).

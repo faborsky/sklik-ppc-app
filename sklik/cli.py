@@ -49,6 +49,7 @@ from sklik.commands.retargeting import (
     cmd_lookalikes, cmd_lookalike_create,
     cmd_retargeting, cmd_retargeting_create, cmd_retargeting_update, cmd_retargeting_remove,
     cmd_retargeting_attach, cmd_retargeting_detach, cmd_retargeting_attached,
+    cmd_retargeting_attached_update,
     cmd_retargeting_exclude, cmd_retargeting_exclude_remove, cmd_retargeting_excluded,
     cmd_lookalike_update, cmd_lookalike_remove, cmd_lookalike_restore,
 )
@@ -64,12 +65,13 @@ from sklik.commands.banners import (
 )
 from sklik.commands.placements import (
     cmd_placements, cmd_placement_stats, cmd_placement_create, cmd_placement_remove,
+    cmd_placements, cmd_placement_create, cmd_placement_remove, cmd_placement_update,
     cmd_placements_excluded, cmd_placement_exclude, cmd_placement_exclude_remove,
     cmd_placement_exclude_restore,
 )
 from sklik.commands.display_targeting import (
     cmd_targeting_categories, cmd_targeting, cmd_targeting_add,
-    cmd_targeting_exclude, cmd_targeting_remove, cmd_targeting_restore,
+    cmd_targeting_exclude, cmd_targeting_remove, cmd_targeting_restore, cmd_targeting_update,
 )
 from sklik.commands.budgets import (
     cmd_budgets, cmd_budget_create, cmd_budget_update, cmd_budget_remove,
@@ -827,6 +829,17 @@ def main() -> None:
 
     p = subparsers.add_parser("lookalike-restore", help="Restore removed lookalike audiences")
     p.add_argument("--list-id", required=True, help="Lookalike list ID(s), comma-separated")
+    # --- retargeting-attached-update ---
+    p = subparsers.add_parser(
+        "retargeting-attached-update",
+        help="Change CPC / CPM / status of an audience attached to a group")
+    p.add_argument("--list-id", type=int, required=True, help="Retargeting list ID")
+    p.add_argument("--group-id", type=int, required=True, help="Group ID")
+    p.add_argument("--cpc", type=float, help="Max CPC in CZK")
+    p.add_argument("--default-cpc", action="store_true", help="Use the group's default CPC")
+    p.add_argument("--cpm", type=float, help="Max CPM in CZK")
+    p.add_argument("--default-cpm", action="store_true", help="Use the group's default CPM")
+    p.add_argument("--status", choices=["active", "suspend"], help="Status")
     p.add_argument("--json", **json_kwargs)
 
     # --- retargeting-detach ---
@@ -999,6 +1012,17 @@ def main() -> None:
     p.add_argument("--status", choices=["active", "suspend"], help="Initial status")
     p.add_argument("--json", **json_kwargs)
 
+    # --- placement-update ---
+    p = subparsers.add_parser("placement-update",
+                              help="Change CPC / CPM / status of a placement pattern")
+    p.add_argument("--pattern-id", type=int, required=True, help="Pattern ID (from `placements`)")
+    p.add_argument("--cpc", type=float, help="Max CPC in CZK")
+    p.add_argument("--default-cpc", action="store_true", help="Use the group's default CPC")
+    p.add_argument("--cpm", type=float, help="Max CPM in CZK")
+    p.add_argument("--default-cpm", action="store_true", help="Use the group's default CPM")
+    p.add_argument("--status", choices=["active", "suspend"], help="Status")
+    p.add_argument("--json", **json_kwargs)
+
     # --- placement-remove ---
     p = subparsers.add_parser("placement-remove", help="Remove placement pattern")
     p.add_argument("--pattern-id", type=int, required=True, help="Pattern ID")
@@ -1080,6 +1104,18 @@ def main() -> None:
     p.add_argument("--id", type=int, required=True, help="Targeting entry ID")
     p.add_argument("--negative", action="store_true", help="The ID is an exclusion")
     p.add_argument("--confirm", action="store_true", help="Required for deletion")
+    p.add_argument("--json", **json_kwargs)
+
+    p = subparsers.add_parser(
+        "targeting-update",
+        help="Change CPC / CPM / status of a targeting entry (interest, theme, intend)")
+    p.add_argument("--type", **type_kwargs)
+    p.add_argument("--id", type=int, required=True, help="Targeting entry ID (from `targeting`)")
+    p.add_argument("--cpc", type=float, help="Max CPC in CZK")
+    p.add_argument("--default-cpc", action="store_true", help="Use the group's default CPC")
+    p.add_argument("--cpm", type=float, help="Max CPM in CZK")
+    p.add_argument("--default-cpm", action="store_true", help="Use the group's default CPM")
+    p.add_argument("--status", choices=["active", "suspend"], help="Status")
     p.add_argument("--json", **json_kwargs)
 
     p = subparsers.add_parser(
@@ -1472,6 +1508,7 @@ def main() -> None:
         "placement-stats": cmd_placement_stats,
         "placement-create": cmd_placement_create,
         "placement-remove": cmd_placement_remove,
+        "placement-update": cmd_placement_update,
         "campaign-restore": cmd_campaign_restore,
         "group-restore": cmd_group_restore,
         "keyword-restore": cmd_keyword_restore,
@@ -1490,6 +1527,7 @@ def main() -> None:
         "lookalike-update": cmd_lookalike_update,
         "lookalike-remove": cmd_lookalike_remove,
         "lookalike-restore": cmd_lookalike_restore,
+        "retargeting-attached-update": cmd_retargeting_attached_update,
         "retargeting-attached": cmd_retargeting_attached,
         "retargeting-exclude": cmd_retargeting_exclude,
         "retargeting-exclude-remove": cmd_retargeting_exclude_remove,
@@ -1513,6 +1551,7 @@ def main() -> None:
         "targeting-exclude": cmd_targeting_exclude,
         "targeting-remove": cmd_targeting_remove,
         "targeting-restore": cmd_targeting_restore,
+        "targeting-update": cmd_targeting_update,
         "budgets": cmd_budgets,
         "budget-create": cmd_budget_create,
         "budget-update": cmd_budget_update,
