@@ -596,11 +596,16 @@ def _cpc_items(args: argparse.Namespace) -> list[dict]:
 
 
 def _current_search_cpc(premise: int, ids: list[str]) -> dict[str, dict]:
-    """Current maxCpcSearch / minCpc of the given items (itemId filter, ≤100 per call)."""
+    """Current maxCpcSearch / minCpc of the given items (itemId filter, ≤100 per call).
+
+    `maxCpcSearch` is only filled with `loadSearchInfo=true` — without it the
+    listing sends null even for items whose feed sets a search CPC (live
+    2026-12-27: 8 Kč with the flag, null without)."""
     out: dict[str, dict] = {}
     for k in range(0, len(ids), 100):
         data = fenix.call("GET", "/nakupy/shop-items/",
-                          {"premiseId": premise, "itemId": ids[k:k + 100], "limit": 100})
+                          {"premiseId": premise, "itemId": ids[k:k + 100], "limit": 100,
+                           "loadSearchInfo": "true"})
         for it in data.get("items") or []:
             out[str(it.get("itemId"))] = {"maxCpcSearch": it.get("maxCpcSearch"),
                                           "minCpc": it.get("minCpc"), "name": it.get("name")}
