@@ -54,6 +54,11 @@ Přispěl grunapavel-dev. Nálezy z práce na účtech (říjen a listopad 2026)
 - **Dokumentace:** `maxCpcMultiplier` může být od Fénixu 1.56.0 desetinné číslo, kdežto `campaign-update --device-bids` bere jen celá procenta, takže se hodnota musí před kopírováním zaokrouhlit.
 - `fenix-campaigns --json` vrací i `biddingStrategy` (Fénix 1.57.0).
 
+## [Nevydáno] — Nákupy bez `premiseId` u účtu s jedním obchodem
+
+
+- **Nákupy příkazy** (`feed-status`, `feed-diagnostics`, `nakupy-campaigns`, `nakupy-stats`, `shop-items`) si bez `--premise-id` a bez `SKLIK_FENIX_PREMISE` zjistí obchod samy ze Zboží kampaně účtu. Má-li účet obchodů víc, chyba je vypíše i s názvy kampaní. Hodí se hlavně s `--user-id`, kde jedno výchozí `SKLIK_FENIX_PREMISE` na přihlášení nesedí na všechny spravované účty.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).
