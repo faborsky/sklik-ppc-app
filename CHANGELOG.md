@@ -22,6 +22,14 @@ Přispěl grunapavel-dev. Navazuje na #21 (dohledání typu kampaně).
 - **OPRAVENO: `api.limits` se volá bez `userId`.** Limity patří přihlášení a s `--user-id` spravovaného účtu API vracelo `400`. Selhalo tím `api-limits` a chybová hláška z kontroly limitů se dostala i do výstupu `--json` jiných příkazů. Teď se limity čtou bez `userId` a selhání výstup nezmění, CLI pojede s výchozími limity.
 - **OPRAVENO: `ad-update --status` u nativních (kombinovaných) reklam.** API bez typu reklamy vracelo `406 not_allowed_for_campaign_type`. Příkaz si typ nejdřív načte a pošle ho se stavem (u dynamických bannerů jako `dynamicBanner`); obrázkový banner odmítne s odkazem na `banner-update`.
 
+## [Nevydáno] — `account --user-id`, `--json` před příkazem, `retargeting-remove --rename-first`, typy aukce v `nakupy-campaigns`
+
+
+- **OPRAVENO: `account --user-id` končil chybou 400** („Struct user cannot contain field 'userId'“). `client.get` se teď volá za login a spravovaný účet se vybere ze `foreignAccounts`; když tam není, příkaz skončí srozumitelnou chybou (ověřeno živě 9. 12. 2026).
+- `--json` funguje i před příkazem (`sklik_cli.py --json campaigns`), dřív to argparse odmítl.
+- `retargeting-remove --rename-first`: před smazáním publikum přejmenuje na „ZRUŠENO <název>“. Smazané publikum jinak název dál blokuje (`406 retargeting_list_name_unique`).
+- `nakupy-campaigns` u typu aukce ukazuje i název z rozhraní: `offer` = „Vyhledávání“, `detail` = „Produkt - doporučené“ (ověřeno na jednom účtu 8. 12. 2026).
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).

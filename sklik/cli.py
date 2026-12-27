@@ -231,9 +231,13 @@ def main() -> None:
              f"SKLIK_API_TOKEN_<NAME>. Default: {api.DEFAULT_ACCOUNT}",
     )
     parser.add_argument("--user-id", type=int, default=None, help="Managed account user ID")
+    # --json works before the subcommand too ("sklik_cli.py --json campaigns"); the
+    # subcommands' own --json uses SUPPRESS so an absent flag keeps the global value.
+    parser.add_argument("--json", action="store_true", default=False, help="Output as JSON")
     subparsers = parser.add_subparsers(dest="command", required=True, metavar="<příkaz>")
 
-    json_kwargs: dict = {"action": "store_true", "help": "Output as JSON"}
+    json_kwargs: dict = {"action": "store_true", "default": argparse.SUPPRESS,
+                         "help": "Output as JSON"}
 
     # --- account ---
     p = subparsers.add_parser("account", help="Account info")
@@ -765,6 +769,9 @@ def main() -> None:
     p = subparsers.add_parser("retargeting-remove", help="Remove retargeting list")
     p.add_argument("--list-id", type=int, required=True, help="Retargeting list ID")
     p.add_argument("--confirm", action="store_true", help="Required for deletion")
+    p.add_argument("--rename-first", action="store_true",
+                   help="Rename the list to 'ZRUŠENO <name>' before removing it: a removed "
+                        "list keeps its name reserved (406 retargeting_list_name_unique)")
     p.add_argument("--json", **json_kwargs)
 
     # --- retargeting-attach ---
