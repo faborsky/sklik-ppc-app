@@ -34,10 +34,10 @@ def cmd_placements(args: argparse.Namespace) -> None:
     cols = ["id", "pattern", "status", "cpc", "group.id", "group.name"]
     uid = getattr(args, "user_id", None)
     report = [dict(r, deleted=False) for r in
-              _fetch_report("patterns", {"isDeleted": False}, date_from, date_to, cols, user_id=uid)]
+              _fetch_report("patterns", {"isDeleted": False}, date_from, date_to, cols, user_id=uid, warn_today=False)]
     if getattr(args, "include_deleted", False):
         report += [dict(r, deleted=True) for r in
-                   _fetch_report("patterns", {"isDeleted": True}, date_from, date_to, cols, user_id=uid)]
+                   _fetch_report("patterns", {"isDeleted": True}, date_from, date_to, cols, user_id=uid, warn_today=False)]
 
     if args.group_id:
         report = [r for r in report
