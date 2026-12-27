@@ -16,6 +16,12 @@ Přispěl grunapavel-dev. Navazuje na #21 (dohledání typu kampaně).
 - **NOVÉ: `--add-excluded-urls`** přidá weby k současnému seznamu (duplicity přeskočí), **`--remove-excluded-urls`** je odebere. `--excluded-urls` dál nahrazuje celý seznam.
 - **`fenix-campaigns`** vypisuje vyloučené weby (sloupec `Excl` s počtem, v `--json` celý seznam). Dřív o ně výpis nežádal, takže vypadaly jako prázdné.
 
+## [Nevydáno] — opravy `api.limits` s `--user-id` a `ad-update` u nativních reklam
+
+
+- **OPRAVENO: `api.limits` se volá bez `userId`.** Limity patří přihlášení a s `--user-id` spravovaného účtu API vracelo `400`. Selhalo tím `api-limits` a chybová hláška z kontroly limitů se dostala i do výstupu `--json` jiných příkazů. Teď se limity čtou bez `userId` a selhání výstup nezmění, CLI pojede s výchozími limity.
+- **OPRAVENO: `ad-update --status` u nativních (kombinovaných) reklam.** API bez typu reklamy vracelo `406 not_allowed_for_campaign_type`. Příkaz si typ nejdřív načte a pošle ho se stavem (u dynamických bannerů jako `dynamicBanner`); obrázkový banner odmítne s odkazem na `banner-update`.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).
