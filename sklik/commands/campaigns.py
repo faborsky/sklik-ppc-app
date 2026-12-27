@@ -258,6 +258,38 @@ def cmd_campaigns(args: argparse.Namespace) -> None:
                   f"{c.get('adSelection') or '—':<10}")
 
 
+_CHECK_UNSUPPORTED = ("status",)
+
+
+def _check_campaign(struct: dict, user_id: int | None, label: str, json_out: bool) -> None:
+    """`--dry-run`: send the very payload to campaigns.check (same struct as
+    create/update; with `id` it checks an update, without it a create). Nothing
+    is written. Live 2026-12-21: valid → 200, invalid → 406 with diagnostics
+    naming the field (e.g. `campaign_dayBudget_is_too_low`, minimum 30).
+
+    campaigns.check rejects `status` outright ("Struct campaigns[0] cannot
+    contain field 'status'", live 2026-12-21), so it is left out of the check
+    and reported as `notChecked`. A status-only update has nothing left to
+    check: then no request is sent and the preview says so."""
+    not_checked = [k for k in _CHECK_UNSUPPORTED if k in struct]
+    checked = {k: v for k, v in struct.items() if k not in _CHECK_UNSUPPORTED}
+    only_keys = set(checked) <= {"id", "type"}
+    if not (only_keys and "id" in struct):
+        data = _api_call("campaigns.check", [[checked]], user_id, _soft=True)
+        if data.get("status") not in (200, 206) or data.get("diagnostics"):
+            _fail("campaigns.check", data)
+    if json_out:
+        _output_json({"dryRun": True, "valid": True, "sent": checked,
+                      "notChecked": {k: struct[k] for k in not_checked}})
+    else:
+        if only_keys and "id" in struct:
+            print(f"Dry run — {label}: nothing campaigns.check can validate; nothing was written.")
+        else:
+            print(f"Dry run OK — {label} is valid (campaigns.check); nothing was written.")
+        for k in not_checked:
+            print(f"  not checked (campaigns.check does not accept it): {k} = {struct[k]}")
+
+
 def cmd_campaign_create(args: argparse.Namespace) -> None:
     """Create a campaign."""
     campaign: dict = {
@@ -277,6 +309,9 @@ def cmd_campaign_create(args: argparse.Namespace) -> None:
         campaign["adSelection"] = args.ad_selection
     _put_campaign_dates(campaign, args, allow_clear=False)
 
+    if getattr(args, "dry_run", False):
+        _check_campaign(campaign, getattr(args, "user_id", None), "new campaign", args.json)
+        return
     data = _api_call("campaigns.create", [[campaign]], getattr(args, "user_id", None))
     campaign_ids = data.get("campaignIds", [])
 
@@ -321,6 +356,9 @@ def cmd_campaign_update(args: argparse.Namespace) -> None:
     if len(update) == 2:  # only id + type, no actual changes
         _fail_msg("No fields to update.")
 
+    if getattr(args, "dry_run", False):
+        _check_campaign(update, user_id, f"update of campaign {args.campaign_id}", args.json)
+        return
     data = _api_call("campaigns.update", [[update]], user_id)
     if args.json:
         _output_json({"updated": True, "campaignId": args.campaign_id})

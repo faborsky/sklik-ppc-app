@@ -76,6 +76,11 @@ Přispěl grunapavel-dev. Nálezy z práce na účtech (říjen a listopad 2026)
 - **NOVÉ: `placement-update`, `targeting-update` (`--type interest|theme|intend`) a `retargeting-attached-update`** mění CPC, CPM a stav (aktivní / pozastaveno) umístění, položky cílení a publika napojeného na sestavu. Dřív to šlo jen smazat a založit znovu, a to u cílení naráží na `409 entity_already_exists`. `--default-cpc` / `--default-cpm` vrátí výchozí hodnotu sestavy.
 - Ověřeno živě na pozastavené testovací sestavě. Všechny tři úpravy prošly a čtení je potvrdilo, test je uklizený.
 
+## [Nevydáno] — `--dry-run` u `campaign-create` a `campaign-update`
+
+
+- **NOVÉ: `campaign-create --dry-run` a `campaign-update --dry-run`** pošlou stejný payload do `campaigns.check`. Sklik ho ověří a nic nezapíše. Chybu vrátí i s názvem pole, např. `campaign_dayBudget_is_too_low`. Ověřeno živě na testovací kampani: rozpočet ani kampaně se nezměnily.
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).
