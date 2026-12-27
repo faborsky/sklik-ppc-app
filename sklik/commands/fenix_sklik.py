@@ -463,51 +463,155 @@ def cmd_fenix_ad_create(args: argparse.Namespace) -> None:
     _report_create(args, "Ad", "adIds", data)
 
 
-def cmd_fenix_negative_add(args: argparse.Namespace) -> None:
-    """Add a negative keyword at campaign level, or to one group."""
-    path = _negatives_path(args.campaign_id, args.group_id)
-    item = _negative_item(args)
-    body = _negative_body(args, item)
-    if args.dry_run:
-        _local_dry_run(args, "POST", path, body)
-        return
+def _negative_items(args: argparse.Namespace) -> list[dict]:
+    """[{name, matchType}] from --name / --match-type or --keywords-json
+    (`[{"name": "kw", "matchType": "negativePhrase"}, …]` or plain strings,
+    which take --match-type). matchType is normalised to Fénix spelling."""
+    default = getattr(args, "match_type", None) or "negative"
+    keywords_json = getattr(args, "keywords_json", None)
+    if keywords_json:
+        if args.name:
+            _fail_msg("Use --name or --keywords-json, not both.")
+        try:
+            raw = json.loads(keywords_json)
+        except json.JSONDecodeError as e:
+            _fail_msg(f"Invalid --keywords-json: {e}")
+        if not isinstance(raw, list) or not raw:
+            _fail_msg('--keywords-json wants a non-empty list: [{"name": "kw", "matchType": "negativePhrase"}, …]')
+        items = []
+        for k in raw:
+            name = k.get("name") if isinstance(k, dict) else k
+            mt = (k.get("matchType") if isinstance(k, dict) else None) or default
+            if not isinstance(name, str) or not name.strip():
+                _fail_msg(f"--keywords-json: every item needs a name (got {k!r}).")
+            items.append({"name": name.strip(), "matchType": _MATCH_ALIASES.get(mt, mt)})
+    elif args.name:
+        items = [{"name": args.name, "matchType": _MATCH_ALIASES.get(default, default)}]
+    else:
+        _fail_msg("Give --name (with --match-type) or --keywords-json.")
+    bad = [i for i in items if i["matchType"] not in ("negative", "negativePhrase", "negativeExact")]
+    if bad:
+        _fail_msg(f"Bad match type for: {', '.join(i['name'] for i in bad)} "
+                  "(negative / negativeBroad, negativePhrase, negativeExact).")
+    seen, unique = set(), []
+    for i in items:
+        key = (i["name"].lower(), i["matchType"])
+        if key not in seen:
+            seen.add(key)
+            unique.append(i)
+    return unique
 
-    fenix.call("POST", path, body=body)   # 201, no body
+
+def _negative_key(item: dict) -> tuple[str, str]:
+    mt = _MATCH_ALIASES.get(item.get("matchType"), item.get("matchType"))
+    return ((item.get("name") or "").lower(), mt)
+
+
+def _current_negatives(args: argparse.Namespace) -> list[dict]:
+    return fenix.fetch_all_offset(_negatives_path(args.campaign_id, args.group_id),
+                                  {"a": list(_NEGATIVE_ATTRS)})
+
+
+def cmd_fenix_negative_add(args: argparse.Namespace) -> None:
+    """Add negative keywords at campaign level, or to one group — one (--name)
+    or a batch (--keywords-json). The current list is read first: keywords
+    already there (in --network, or in any network without it) are skipped, so
+    the add only appends."""
+    path = _negatives_path(args.campaign_id, args.group_id)
+    items = _negative_items(args)
+    network = getattr(args, "network", None)
+    existing = _current_negatives(args)
+    if network:
+        have = {_negative_key(k) for k in existing if k.get("network") in (network, None)}
+        partial: list[dict] = []
+    else:
+        have = {_negative_key(k) for k in existing}
+        nets: dict = {}
+        for k in existing:
+            nets.setdefault(_negative_key(k), set()).add(k.get("network"))
+        # Only worth a note where the level evidently uses BOTH networks: a campaign
+        # accepts only its own type's network (live 2026-11-22).
+        level_nets = {k.get("network") for k in existing if k.get("network")}
+        partial = [{**i, "onlyIn": sorted(n for n in nets[_negative_key(i)] if n)} for i in items
+                   if len(level_nets) > 1 and _negative_key(i) in nets
+                   and len({n for n in nets[_negative_key(i)] if n}) == 1]
+    new = [i for i in items if _negative_key(i) not in have]
+    skipped = [i for i in items if i not in new]
+    body = {"negativeKeywords": new, **({"network": network} if network else {})}
+    if args.dry_run:
+        if new:
+            _local_dry_run(args, "POST", path, body)
+        if skipped:
+            print(f"NOTE: already present, would be skipped: {', '.join(i['name'] for i in skipped)}",
+                  file=sys.stderr)
+        return
+    if new:
+        fenix.call("POST", path, body=body)   # 201, no body
     level = "group" if args.group_id else "campaign"
     if args.json:
-        _output_json({"added": 1, "level": level, "campaignId": args.campaign_id,
-                      "groupId": args.group_id, "network": body.get("network"),
-                      "negativeKeyword": item})
+        out: dict = {"added": len(new), "level": level, "campaignId": args.campaign_id,
+                     "groupId": args.group_id, "network": network,
+                     "addedKeywords": new, "alreadyPresent": skipped}
+        if len(items) == 1 and not getattr(args, "keywords_json", None):
+            out["negativeKeyword"] = items[0]
+        if partial:
+            out["presentInOneNetworkOnly"] = partial
+        _output_json(out)
     else:
-        print(f"Negative keyword added ({level} level"
-              f"{', network ' + body['network'] if body.get('network') else ''}): "
-              f"{item['name']} [{item['matchType']}]")
+        print(f"Added {len(new)} negative keyword(s) ({level} level"
+              f"{', network ' + network if network else ''})"
+              + (f": {', '.join(i['name'] + ' [' + i['matchType'] + ']' for i in new)}" if new else "")
+              + (f"; already present, skipped: {', '.join(i['name'] for i in skipped)}" if skipped else ""))
+    if partial:
+        print("NOTE: skipped as present, but only in one network — re-run with --network "
+              "to add them to the other one: "
+              + ", ".join(f"{p['name']} [{'/'.join(p['onlyIn'])}]" for p in partial), file=sys.stderr)
 
 
 def cmd_fenix_negative_remove(args: argparse.Namespace) -> None:
-    """Permanently delete a negative keyword (matched by text + match type)."""
+    """Permanently delete negative keywords (matched by text + match type) —
+    one (--name) or a batch (--keywords-json). The current list is read first;
+    keywords that are not there are reported and not sent."""
     # Negative keywords have no IDs in Fénix — the delete names them by
     # name + matchType, in the request body of a POST to `…/delete`.
     path = _negatives_path(args.campaign_id, args.group_id) + "delete"
-    item = _negative_item(args)
-    body = _negative_body(args, item)
+    if args.name and not args.match_type:
+        _fail_msg("--match-type is required with --name (which match type to delete).")
+    items = _negative_items(args)
+    network = getattr(args, "network", None)
+    have = {_negative_key(k) for k in _current_negatives(args)
+            if not network or k.get("network") in (network, None)}
+    found = [i for i in items if _negative_key(i) in have]
+    missing = [i for i in items if i not in found]
+    body = {"negativeKeywords": found, **({"network": network} if network else {})}
     if args.dry_run:
-        _local_dry_run(args, "POST", path, body)
+        if found:
+            _local_dry_run(args, "POST", path, body)
+        if missing:
+            print(f"NOTE: not found, would not be sent: {', '.join(i['name'] for i in missing)}",
+                  file=sys.stderr)
         return
     if not args.confirm:
         _fail_msg("Requires --confirm flag.")
+    if not found:
+        _fail_msg("None of the given negative keywords are there"
+                  + (f" in network {network}" if network else "") + " — nothing removed.",
+                  notFound=missing)
 
     fenix.call("POST", path, body=body)   # 204, no body
     level = "group" if args.group_id else "campaign"
     if args.json:
-        _output_json({"removed": True, "level": level,
-                      "campaignId": args.campaign_id, "groupId": args.group_id,
-                      "network": body.get("network") or "both",
-                      "negativeKeyword": item})
+        out: dict = {"removed": True, "level": level,
+                     "campaignId": args.campaign_id, "groupId": args.group_id,
+                     "network": network or "both",
+                     "removedKeywords": found, "notFound": missing}
+        if len(items) == 1 and not getattr(args, "keywords_json", None):
+            out["negativeKeyword"] = items[0]
+        _output_json(out)
     else:
-        print(f"Negative keyword removed ({level} level, "
-              f"{'network ' + body['network'] if body.get('network') else 'both networks'}): "
-              f"{item['name']} [{item['matchType']}]")
+        print(f"Removed {len(found)} negative keyword(s) ({level} level, "
+              f"{'network ' + network if network else 'both networks'})"
+              + (f"; not found: {', '.join(i['name'] for i in missing)}" if missing else ""))
 
 
 # ---------------------------------------------------------------------------

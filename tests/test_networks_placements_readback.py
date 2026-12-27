@@ -28,7 +28,8 @@ class TestFenixNegativeNetwork(unittest.TestCase):
     def test_fenix_negative_add_passes_network(self):
         args = ns(campaign_id=7, group_id=None, name="x", match_type="negativeBroad",
                   network="context", dry_run=False)
-        with mock.patch.object(fenix_sklik.fenix, "call", return_value=None) as call:
+        with mock.patch.object(fenix_sklik.fenix, "fetch_all_offset", return_value=[]), \
+                mock.patch.object(fenix_sklik.fenix, "call", return_value=None) as call:
             run(fenix_sklik.cmd_fenix_negative_add, args)
         body = call.call_args.kwargs["body"]
         self.assertEqual(body["network"], "context")
