@@ -68,7 +68,7 @@ from sklik.commands.banners import (
 )
 from sklik.commands.placements import (
     cmd_placements, cmd_placement_stats, cmd_placement_create, cmd_placement_remove,
-    cmd_placements, cmd_placement_create, cmd_placement_remove, cmd_placement_update,
+    cmd_placement_update,
     cmd_placements_excluded, cmd_placement_exclude, cmd_placement_exclude_remove,
     cmd_placement_exclude_restore,
 )
@@ -854,6 +854,8 @@ def main() -> None:
 
     p = subparsers.add_parser("lookalike-restore", help="Restore removed lookalike audiences")
     p.add_argument("--list-id", required=True, help="Lookalike list ID(s), comma-separated")
+    p.add_argument("--json", **json_kwargs)
+
     # --- retargeting-attached-update ---
     p = subparsers.add_parser(
         "retargeting-attached-update",

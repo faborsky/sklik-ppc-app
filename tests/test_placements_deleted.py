@@ -16,7 +16,7 @@ LIVE = [{"id": 1, "pattern": "a.cz", "status": "active", "group": {"id": 5, "nam
 GONE = [{"id": 2, "pattern": "b.cz", "status": "active", "group": {"id": 5, "name": "G"}}]
 
 
-def fake_report(entity, restriction, dfrom, dto, cols, user_id=None):  # type: ignore[no-untyped-def]
+def fake_report(entity, restriction, dfrom, dto, cols, user_id=None, warn_today=True):  # type: ignore[no-untyped-def]
     return GONE if restriction.get("isDeleted") else LIVE
 
 

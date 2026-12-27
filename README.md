@@ -198,8 +198,9 @@ Souhrn celého účtu **jedním voláním**, místo řetězení `account` + `cam
 ```
 
 > Když `--date-to` sahá na dnešek nebo později, CLI si o dnešní statistiky řekne (`includeCurrentDayStats`) a `pulse` i ostatní statistické příkazy DRAKu (campaign-/group-/keyword-/ad-stats, search-queries) upozorní, že dnešek je neúplný den (u `pulse` i `todayWarning` v `--json`). Nekompletní dny okna dál hlídá `stats.status` (`statsWarning`).
-
-V přehledu jsou všechny kampaně s aktivitou v období, i ty s opožděnými konverzemi bez zobrazení. Mezi hlavními pohyby jsou i kampaně, které přestaly utrácet. JSON klíč `hiddenZeroImpressionCampaigns` dál počítá kampaně aktuálního reportu bez zobrazení (i nově zobrazené v přehledu), nový `hiddenInactiveCampaigns` počítá skutečně skryté kampaně bez jakékoli aktivity.
+>
+> V přehledu jsou všechny kampaně s aktivitou v období, i ty s opožděnými konverzemi bez zobrazení. Mezi hlavními pohyby jsou i kampaně, které přestaly utrácet. JSON klíč `hiddenZeroImpressionCampaigns` dál počítá kampaně aktuálního reportu bez zobrazení (i nově zobrazené v přehledu), nový `hiddenInactiveCampaigns` počítá skutečně skryté kampaně bez jakékoli aktivity.
+>
 > `pulse` bez `--date-from`/`--date-to` končí včerejškem, protože neúplný dnešek by ve srovnání s předchozím obdobím vypadal jako propad. Mezi hlavními změnami (`movers`) jsou i kampaně, které v okně spadly na nula zobrazení. `pulse` si přes `stats.status` ověří, že statistiky za celé okno jsou už kompletní. Když ne (typicky dnešek je „preparing“), přidá varování (`statsWarning` v `--json`), že čísla a delty jsou zatím z částečných dat.
 
 ### Kampaně

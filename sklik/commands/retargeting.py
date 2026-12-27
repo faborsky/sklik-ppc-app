@@ -664,6 +664,8 @@ def cmd_lookalike_restore(args: argparse.Namespace) -> None:
         _output_json({"restored": ids, "count": data.get("numberOfRestored")})
     else:
         print(f"Restored {data.get('numberOfRestored', len(ids))} lookalike(s): {', '.join(map(str, ids))}.")
+
+
 def cmd_retargeting_attached_update(args: argparse.Namespace) -> None:
     """Change CPC / CPM / status of an audience attached to a group
     (retargeting.group.lists.update)."""
@@ -671,8 +673,12 @@ def cmd_retargeting_attached_update(args: argparse.Namespace) -> None:
     item = {"listId": args.list_id, "groupId": args.group_id, **_bid_fields(args)}
     data = _api_call("retargeting.group.lists.update", [[item]], getattr(args, "user_id", None))
     _report_bid_update(args, f"Audience {args.list_id} in group {args.group_id}", item, data)
+
+
 # readReport whitelist of the `retargeting` report, read live 2026-12-21 from
 # the 400 of a bogus column (no `quality`, unlike the base list).
+
+
 _RETARGETING_STAT_COLUMNS = ["clicks", "impressions", "ctr", "avgCpc", "avgPos", "totalMoney",
                              "impressionMoney", "clickMoney", "conversions", "conversionValue",
                              "transactions", "pno", "missImpressions", "exhaustedBudget",

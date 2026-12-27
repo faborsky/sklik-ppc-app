@@ -670,7 +670,7 @@ def cmd_fenix_group_update(args: argparse.Namespace) -> None:
     """Update one ad group: name, status, max CPC / CPM, group frequency cap.
 
     PATCH /sklik/campaigns/{c}/groups/{g}/ (spec 1.58.0, `UpdateGroupAttributes`):
-    every field optional, money in haléře, `capping: null` removes the cap.
+    every field optional, money in haléře; a cap cannot be removed (see `_group_capping`).
     `--dry-run` = the API's own dryRun=true (validates, persists nothing)."""
     body: dict = {}
     if args.name:
@@ -696,6 +696,15 @@ def cmd_fenix_group_update(args: argparse.Namespace) -> None:
         rest = {k: v for k, v in body.items() if k != "capping"}
         if rest:
             fenix.call("PATCH", path, {"dryRun": "true"}, body=rest)
+        if args.json:
+            _output_json({"updated": False, "dryRun": True, "campaignId": args.campaign_id,
+                          "groupId": args.group_id, "sent": rest,
+                          "notChecked": {"capping": body["capping"]}})
+        else:
+            print(f"Dry run — group {args.group_id}: "
+                  + ("the other fields are valid" if rest else "no request was sent")
+                  + "; `capping` NOT checked; nothing was changed.")
+        return
     else:
         fenix.call("PATCH", path, {"dryRun": "true"} if args.dry_run else None, body=body)
     _report_update(args, f"Group {args.group_id}", body,

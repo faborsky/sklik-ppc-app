@@ -188,8 +188,9 @@ def cmd_ad_update(args: argparse.Namespace) -> None:
         _fail_msg(f"Ad {args.ad_id} is an image banner; use banner-update --status instead.",
                   adId=args.ad_id, adType=ad_type)
 
-    update: dict = {"id": args.ad_id, "adType": _AD_TYPE_FOR_UPDATE.get(ad_type, ad_type),
-                    "status": args.status}
+    update: dict = {"id": args.ad_id, "status": args.status}
+    if ad_type != "eta":  # text ads have always worked without it
+        update["adType"] = _AD_TYPE_FOR_UPDATE.get(ad_type, ad_type)
     data = _api_call("ads.update", [[update]], user_id)
     new_ids = data.get("newAdIds", [])
     if args.json:

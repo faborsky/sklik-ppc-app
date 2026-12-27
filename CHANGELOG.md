@@ -2,42 +2,37 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
-## [Nevydáno] — statistiky včetně dneška
+## [Nevydáno] — opravy statistik a limitů, nové přehledy a úpravy bez mazání
 
-Přispěl grunapavel-dev.
+Přispěli grunapavel-dev (#13, #15–#17, #19–#28, #30–#36) a bujnovskyf (#14).
+
+### Statistiky včetně dneška
 
 - **OPRAVENO: statistiky za dnešek.** Okno jen s dneškem končilo chybou `400` („current day statistics aren't wanted“), denní rozpad končící dneškem taky. Okno s celkovým součtem končící dneškem dnešek **potichu vynechalo**: výchozích „posledních 30 dní“ i `pulse` za 7 dní tak počítaly o den méně, než hlásily. `_fetch_report` teď pošle `includeCurrentDayStats: true`, kdykoli okno končí dneškem. Dnešek je neúplný den, `pulse` na to dál upozorní.
 
-## [Nevydáno] — vyloučené weby kampaně: stav PŘED a úprava bez přepisu
-
-Přispěl grunapavel-dev. Navazuje na #21 (dohledání typu kampaně).
+### Vyloučené weby kampaně: stav PŘED a úprava bez přepisu
 
 - **`fenix-campaign-update`** si u vyloučených webů vždy nejdřív přečte současný seznam a vypíše stav PŘED a PO (`excludedUrlsBefore` v `--json`). Zápis totiž nahrazuje celý seznam a historie změn ve webu Skliku ho nezaznamenává, takže přepsaný seznam pak nejde dohledat.
 - **NOVÉ: `--add-excluded-urls`** přidá weby k současnému seznamu (duplicity přeskočí), **`--remove-excluded-urls`** je odebere. `--excluded-urls` dál nahrazuje celý seznam.
 - **`fenix-campaigns`** vypisuje vyloučené weby (sloupec `Excl` s počtem, v `--json` celý seznam). Dřív o ně výpis nežádal, takže vypadaly jako prázdné.
 
-## [Nevydáno] — opravy `api.limits` s `--user-id` a `ad-update` u nativních reklam
-
+### Opravy `api.limits` s `--user-id` a `ad-update` u nativních reklam
 
 - **OPRAVENO: `api.limits` se volá bez `userId`.** Limity patří přihlášení a s `--user-id` spravovaného účtu API vracelo `400`. Selhalo tím `api-limits` a chybová hláška z kontroly limitů se dostala i do výstupu `--json` jiných příkazů. Teď se limity čtou bez `userId` a selhání výstup nezmění, CLI pojede s výchozími limity.
 - **OPRAVENO: `ad-update --status` u nativních (kombinovaných) reklam.** API bez typu reklamy vracelo `406 not_allowed_for_campaign_type`. Příkaz si typ nejdřív načte a pošle ho se stavem (u dynamických bannerů jako `dynamicBanner`); obrázkový banner odmítne s odkazem na `banner-update`.
 
-## [Nevydáno] — `account --user-id`, `--json` před příkazem, `retargeting-remove --rename-first`, typy aukce v `nakupy-campaigns`
-
+### `account --user-id`, `--json` před příkazem, `retargeting-remove --rename-first`, typy aukce v `nakupy-campaigns`
 
 - **OPRAVENO: `account --user-id` končil chybou 400** („Struct user cannot contain field 'userId'“). `client.get` se teď volá za login a spravovaný účet se vybere ze `foreignAccounts`; když tam není, příkaz skončí srozumitelnou chybou (ověřeno živě 9. 12. 2026).
 - `--json` funguje i před příkazem (`sklik_cli.py --json campaigns`), dřív to argparse odmítl.
 - `retargeting-remove --rename-first`: před smazáním publikum přejmenuje na „ZRUŠENO <název>“. Smazané publikum jinak název dál blokuje (`406 retargeting_list_name_unique`).
 - `nakupy-campaigns` u typu aukce ukazuje i název z rozhraní: `offer` = „Vyhledávání“, `detail` = „Produkt - doporučené“ (ověřeno na jednom účtu 8. 12. 2026).
 
-## [Nevydáno] — dokumentace: jednotka `pno`
-
+### Dokumentace: jednotka `pno`
 
 - **DOKUMENTACE:** `pno` v `*-stats --json` (sloupec DRAK API) je v procentech (`7.44` = 7,4 %), kdežto `nakupy-stats` ho počítá jako zlomek 0-1 (`0.199` = 19,9 %). Upřesněno v CLAUDE.md a docs/api-notes.md, aby skripty nesrovnávaly obě čísla napřímo. Hodnoty se nemění (změna by rozbila stávající skripty).
 
-## [Nevydáno] — síť u vylučujících slov, statistiky sestavy, `placement-stats`, kontrola textu reklam
-
-Přispěl grunapavel-dev. Nálezy z práce na účtech (říjen a listopad 2026) a změny Fénixu 1.35.0-1.41.0.
+### Síť u vylučujících slov, statistiky sestavy, `placement-stats`, kontrola textu reklam
 
 - **NOVÉ: `--network fulltext|context` u `fenix-negatives`, `fenix-negative-add` a `fenix-negative-remove`.** Fénix 1.40.0 (13. 11. 2026) přiřazuje každé vylučující slovo k síti. Výpis síť ukazuje. **Mazání bez `--network` maže z obou sítí.** Kampaň přijme jen síť svého typu: obsahová kampaň odmítne `fulltext` chybou `403 network_not_allowed_for_campaign_type` (ověřeno živě 22. 11.).
 - **OPRAVENO: `keyword-stats` a `ad-stats` s `--group-id` a `--granularity daily` padaly na `406`** („limit is 5000 and you are requiring 145000 data“). Limit platí pro entity × období. Report se teď počítá jen ze slov nebo reklam dané sestavy (restrikce `ids`, ověřeno živě: 24 slov sestavy místo ~15 000 v účtu) a stránka reportu se zmenšuje podle počtu období, což pomáhá všem statistikám s `--granularity`.
@@ -47,64 +42,64 @@ Přispěl grunapavel-dev. Nálezy z práce na účtech (říjen a listopad 2026)
 - **OPRAVENO: `shop-items --product-detail` vypisoval `cpcToWin`.** Podle specifikace je to naše CPC na kartě produktu po modifikátoru pro desktop, ne CPC potřebná k výhře (na 30 položkách přesně `maxCpcSearch × 1,2` při modifikátoru +20 %). Sloupec se teď jmenuje `detailCpc`.
 - `docs/api-notes.md`: změny Fénixu 1.35.0-1.41.0 (mimo jiné `regions: null` maže geotargeting, update kampaně odmítá `null` u vybraných polí, token pro službu `sklik`).
 
-## [Nevydáno] — Nákupy podle Fénixu 1.49-1.57: okna nad 31 dní, desetinné modifikátory
-
+### Nákupy podle Fénixu 1.49-1.57: okna nad 31 dní, desetinné modifikátory
 
 - **OPRAVENO: `nakupy-stats` s oknem delším než 31 dní** končilo `422` (limit API od Fénixu 1.49.0, 7. 12. 2026). Okno se teď rozdělí na úseky po 31 dnech a výsledky se sečtou. Řádky se slučují podle dimenzí, poměry (CTR, CPC, PNO, konverzní poměr, cena konverze) se přepočítají ze součtů. Ověřeno živě: říjen a listopad zvlášť dávají stejné součty jako sloučený dotaz.
 - **Dokumentace:** `maxCpcMultiplier` může být od Fénixu 1.56.0 desetinné číslo, kdežto `campaign-update --device-bids` bere jen celá procenta, takže se hodnota musí před kopírováním zaokrouhlit.
 - `fenix-campaigns --json` vrací i `biddingStrategy` (Fénix 1.57.0).
 
-## [Nevydáno] — Nákupy bez `premiseId` u účtu s jedním obchodem
-
+### Nákupy bez `premiseId` u účtu s jedním obchodem
 
 - **Nákupy příkazy** (`feed-status`, `feed-diagnostics`, `nakupy-campaigns`, `nakupy-stats`, `shop-items`) si bez `--premise-id` a bez `SKLIK_FENIX_PREMISE` zjistí obchod samy ze Zboží kampaně účtu. Má-li účet obchodů víc, chyba je vypíše i s názvy kampaní. Hodí se hlavně s `--user-id`, kde jedno výchozí `SKLIK_FENIX_PREMISE` na přihlášení nesedí na všechny spravované účty.
 
-## [Nevydáno] — správa lookalike publik
-
+### Správa lookalike publik
 
 - **NOVÉ: `lookalike-update`** (název, popis, stav, přesnost, zdrojový seznam), **`lookalike-remove`** (s `--confirm`, jde vrátit) a **`lookalike-restore`**. Dosud šlo lookalike publikum jen založit.
 - Tvar požadavků API přijalo (neexistující ID vrátí `retargeting_list_not_found`). Ostrý zápis zatím nebyl spuštěný naživo.
 
-## [Nevydáno] — `retargeting --detail`: velikost publik
-
+### `retargeting --detail`: velikost publik
 
 - **NOVÉ: `retargeting --detail`** doplní k seznamům velikost publika (`users`), délku členství a podmínky URL přes `retargeting.lists.get` (po 100 ID). `retargeting.lists.list` velikost nevrací. DRTG seznamy návštěvníků produktů a seznamy z SEM konverzí API nevrací vůbec, jejich velikost ukáže jen webový Sklik.
 
-## [Nevydáno] — CPC a stav umístění, cílení a publik bez mazání
-
+### CPC a stav umístění, cílení a publik bez mazání
 
 - **NOVÉ: `placement-update`, `targeting-update` (`--type interest|theme|intend`) a `retargeting-attached-update`** mění CPC, CPM a stav (aktivní / pozastaveno) umístění, položky cílení a publika napojeného na sestavu. Dřív to šlo jen smazat a založit znovu, a to u cílení naráží na `409 entity_already_exists`. `--default-cpc` / `--default-cpm` vrátí výchozí hodnotu sestavy.
 - Ověřeno živě na pozastavené testovací sestavě. Všechny tři úpravy prošly a čtení je potvrdilo, test je uklizený.
 
-## [Nevydáno] — `--dry-run` u `campaign-create` a `campaign-update`
-
+### `--dry-run` u `campaign-create` a `campaign-update`
 
 - **NOVÉ: `campaign-create --dry-run` a `campaign-update --dry-run`** pošlou stejný payload do `campaigns.check`. Sklik ho ověří a nic nezapíše. Chybu vrátí i s názvem pole, např. `campaign_dayBudget_is_too_low`. Ověřeno živě na testovací kampani: rozpočet ani kampaně se nezměnily.
 
-## [Nevydáno] — statistiky účtu, publik a sitelinků
-
+### Statistiky účtu, publik a sitelinků
 
 - **NOVÉ: `account-stats`**: statistiky celého účtu jedním voláním (`client.stats`), výchozí včetně Zboží. Ověřeno živě: součty sedí s `pulse` na korunu. Volitelně bez Zboží, vyhledávání nebo obsahu a rozpad podle konverzí.
 - **NOVÉ: `retargeting-stats`**: výkon publik napojených na sestavy (náklady, prokliky, konverze, hodnota).
 - **NOVÉ: `sitelink-stats`**: výkon sitelinků a popisků po přiřazeních ke kampaním a sestavám.
 - Pozor na jednotky u `client.stats`: všechny peníze jsou tam v haléřích včetně hodnoty konverzí a `ctr` je v procentech. CLI je převádí na Kč.
 
-## [Nevydáno] — `budget-check`: kampaně omezené denním rozpočtem
-
+### `budget-check`: kampaně omezené denním rozpočtem
 
 - **NOVÉ: `budget-check`** najde kampaně omezené denním rozpočtem z výdeje proti rozpočtu: výdej ≥ `--threshold` % rozpočtu (výchozí 90) aspoň `--min-days` dní (2) z posledních `--days` (7, okno končí včerejškem). Webový Sklik ukazuje štítek „Nízký rozpočet“, API ho nevrací a `exhaustedBudgetShare` / `missImpressions` můžou u kampaní na stropu hlásit 0 (ověřeno živě). Kampaně se sdíleným rozpočtem se sčítají. Den nad 130 % rozpočtu značí, že se rozpočet v okně měnil (API nezná jeho historii).
 - U každého rozpočtu vypíše i výsledky za okno (`cost_czk`, `conversions`, `conversionValue_czk`, `pno` jako zlomek 0-1) a pozná kampaň, která začala utrácet až v okně (`newInWindow`, `daysWithSpend`, `firstSpendDay`; hranice `--min-history`, výchozí 3 dny). Kampaň na stropu po dvou dnech nebo bez konverzí tak není důvod zvyšovat rozpočet.
 
-## [Nevydáno] — `change-check`: výsledky před a po změně a pojistka PNO
-
+### `change-check`: výsledky před a po změně a pojistka PNO
 
 - **NOVÉ: `change-check --change-date D`** porovná kampaně (včetně Nákupů) a celý účet před změnou nabídek nebo rozpočtů (`--before-days`, výchozí 7) a po ní (do `--date-to`, výchozí včera). Čísla jsou za den, aby šla srovnat různě dlouhá okna. PNO počítá z `totalMoney` a `conversionValue` a v `--json` ho vrací jako zlomek 0-1 (sloupec `pno` z API je v procentech). Hlásí pojistku: kolik posledních dní po sobě je PNO nad `--pno-limit` (25 %), a při `--streak-days` (3) ji označí. Den s útratou bez hodnoty konverzí se počítá jako nad limitem.
 
-## [Nevydáno] — `fenix-group-update`
-
+### `fenix-group-update`
 
 - **NOVÉ: `fenix-group-update`**: úprava sestavy přes Fénix (název, stav, max. CPC a CPM, frekvenční strop sestavy včetně minimálního odstupu zobrazení) s `--dry-run`.
 - Ověřeno živě na pozastavené testovací sestavě: zápis názvu, CPC i stropu funguje. Dvě omezení API: **strop sestavy nejde odebrat** (Fénix `capping: null` vrátí 204 a nic nezmění, DRAK odmítne 0 i null) a **náhled se stropem končí HTTP 500**, proto `--dry-run` ověří jen ostatní pole a upozorní na to.
+
+### `pulse`, limit požadavků, `keyword-set`, umístění a lookalike publika
+
+- **ZMĚNA: `pulse` končí včerejškem** a srovnává jen celé dny; `--include-today` přidá i neúplný dnešek. V přehledu jsou i kampaně s opožděnými konverzemi bez zobrazení, mezi hlavními pohyby i kampaně, které přestaly utrácet. Okno sahající na dnešek ohlásí `todayWarning`.
+- **ZMĚNA: `keyword-set --remove-others` chce `--confirm`** a prázdný `--keywords-json` odmítne vždy.
+- **OPRAVENO: počítadlo limitu požadavků** má zámek a atomický zápis, souběžné procesy si už nepřepisují historii.
+- **OPRAVENO: `placements`** nevypisuje odebraná umístění jako aktivní; `--include-deleted` je přidá označená.
+- **NOVÉ: `lookalikes` a `lookalike-create`**: výpis (velikost, přesnost, zdroj) a založení podobných publik.
+- **NOVÉ: `nakupy-item-stats`**: výkon Nákupů po produktech, i pro okna delší než 31 dní. Dny počítá v pražském čase, i když je počítač jinde.
+- `run.sh` a `setup.sh` fungují i ve Windows (Git Bash). `ad-stats` u bannerů ukazuje typ místo `None | None`.
 
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 

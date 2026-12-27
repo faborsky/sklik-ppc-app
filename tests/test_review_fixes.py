@@ -136,7 +136,7 @@ class Pulse(unittest.TestCase):
         cur = [_camp(1, "Live", 100, 1000), _camp(2, "Stopped", 0, 0)]
         prev = [_camp(1, "Live", 100, 1000), _camp(2, "Stopped", 500, 90000)]
 
-        def fake_report(entity, restr, dfrom, dto, cols, user_id=None):  # type: ignore[no-untyped-def]
+        def fake_report(entity, restr, dfrom, dto, cols, user_id=None, warn_today=True):  # type: ignore[no-untyped-def]
             calls.append((dfrom, dto))
             return cur if len(calls) == 1 else prev
 

@@ -30,6 +30,7 @@ import re
 import sys
 import urllib.parse
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import sklik.fenix as fenix
 from sklik.api import _fail_msg
@@ -52,7 +53,7 @@ _STAT_METRICS = frozenset({
 _SHOP_ITEM_LIMITS = {"plain": 3000, "search_info": 300, "product_detail": 50}
 
 # Auction types of Nákupy as the Sklik web UI names them (observed 2026-12-08 on one
-# account, Magule): "offer" = Vyhledávání, "detail" = Produkt - doporučené.
+# account): "offer" = Vyhledávání, "detail" = Produkt - doporučené.
 _PRODUCT_TYPE_UI = {"offer": "Vyhledávání", "detail": "Produkt - doporučené"}
 
 
@@ -468,25 +469,48 @@ _ITEM_SORT_KEYS = {"cost": "totalMoney", "value": "conversionValue", "clicks": "
                    "conversions": "conversions", "impressions": "impressions"}
 
 
+def _prague_iso(day: str, hms: str) -> str:
+    """ISO time with the Prague offset of that day (CET/CEST), wherever the computer is.
+
+    Windows without the `tzdata` package has no zone database — there the OS clock is used."""
+    local = datetime.strptime(f"{day} {hms}", "%Y-%m-%d %H:%M:%S")
+    try:
+        return local.replace(tzinfo=ZoneInfo("Europe/Prague")).isoformat()
+    except ZoneInfoNotFoundError:
+        return local.astimezone().isoformat()
+
+
+def _merge_items(rows: list[dict]) -> list[dict]:
+    """Sum the per-item rows of several ≤31-day requests (one row per itemId)."""
+    merged: dict = {}
+    for r in rows:
+        m = merged.setdefault(r.get("itemId"), {k: v for k, v in r.items() if k not in _ADDITIVE})
+        for k in _ADDITIVE:
+            if k in r:
+                m[k] = round((m.get(k) or 0) + (r[k] or 0), 2)
+    return [_ratios(m) for m in merged.values()]
+
+
 def cmd_nakupy_item_stats(args: argparse.Namespace) -> None:
     """Per-product statistics: which items cost money without converting."""
-    premise = fenix.resolve_premise(args.premise_id)
+    premise = _premise(args)
     date_to = args.date_to or datetime.now().strftime("%Y-%m-%d")
     date_from = args.date_from or (datetime.strptime(date_to, "%Y-%m-%d")
                                    - timedelta(days=29)).strftime("%Y-%m-%d")
 
-    def _local(day: str, hms: str) -> str:
-        # Local offset for that day (CET/CEST) from the OS clock, so the range follows DST.
-        return datetime.strptime(f"{day} {hms}", "%Y-%m-%d %H:%M:%S").astimezone().isoformat()
-
-    created = fenix.call("POST", "/nakupy/statistics/item", {"premiseId": premise}, body={
-        "from": _local(date_from, "00:00:00"), "to": _local(date_to, "23:59:59"),
-        "format": ["json"]})
-    report_id = created.get("id")
-    if report_id is None:
-        _fail_msg("Fénix accepted the statistics request but returned no report id.",
-                  detail=created)
-    stats = fenix.poll_report(report_id).get("stats") or []
+    chunks = _date_chunks(date_from, date_to)
+    stats: list[dict] = []
+    for c_from, c_to in chunks:
+        created = fenix.call("POST", "/nakupy/statistics/item", {"premiseId": premise}, body={
+            "from": _prague_iso(c_from, "00:00:00"), "to": _prague_iso(c_to, "23:59:59"),
+            "format": ["json"]})
+        report_id = created.get("id")
+        if report_id is None:
+            _fail_msg("Fénix accepted the statistics request but returned no report id.",
+                      detail=created)
+        stats.extend(fenix.poll_report(report_id).get("stats") or [])
+    if len(chunks) > 1:
+        stats = _merge_items(stats)
 
     items = [r for r in stats if r.get("itemId")]
     unassigned = next((r for r in stats if not r.get("itemId")), None)
