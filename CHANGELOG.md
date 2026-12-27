@@ -47,6 +47,13 @@ Přispěl grunapavel-dev. Nálezy z práce na účtech (říjen a listopad 2026)
 - **OPRAVENO: `shop-items --product-detail` vypisoval `cpcToWin`.** Podle specifikace je to naše CPC na kartě produktu po modifikátoru pro desktop, ne CPC potřebná k výhře (na 30 položkách přesně `maxCpcSearch × 1,2` při modifikátoru +20 %). Sloupec se teď jmenuje `detailCpc`.
 - `docs/api-notes.md`: změny Fénixu 1.35.0-1.41.0 (mimo jiné `regions: null` maže geotargeting, update kampaně odmítá `null` u vybraných polí, token pro službu `sklik`).
 
+## [Nevydáno] — Nákupy podle Fénixu 1.49-1.57: okna nad 31 dní, desetinné modifikátory
+
+
+- **OPRAVENO: `nakupy-stats` s oknem delším než 31 dní** končilo `422` (limit API od Fénixu 1.49.0, 7. 12. 2026). Okno se teď rozdělí na úseky po 31 dnech a výsledky se sečtou. Řádky se slučují podle dimenzí, poměry (CTR, CPC, PNO, konverzní poměr, cena konverze) se přepočítají ze součtů. Ověřeno živě: říjen a listopad zvlášť dávají stejné součty jako sloučený dotaz.
+- **Dokumentace:** `maxCpcMultiplier` může být od Fénixu 1.56.0 desetinné číslo, kdežto `campaign-update --device-bids` bere jen celá procenta, takže se hodnota musí před kopírováním zaokrouhlit.
+- `fenix-campaigns --json` vrací i `biddingStrategy` (Fénix 1.57.0).
+
 ## [1.13.0] — 2026-11-06 — SEM konverze přes Fénix (`sem-*`) a kombinace publik (`retargeting-combination*`)
 
 Obojí přispěl grunapavel-dev (PR #10 a #11, nabídka v issue #8).

@@ -471,7 +471,7 @@ Seznam Nákupy (dřív Zboží.cz): feed, diagnostika položek, modifikátory na
 | `feed-status` | `--premise-id`, `--json`. ID a URL feedu, poslední úspěšný import, limit stahování za den. Přístupové klíče v URL (`hash`, `token`, `key`, `password`…) jsou skryté jako `***`, i v `--json` |
 | `feed-diagnostics` | `--premise-id`, `--json`. Zdraví nabídek: OK / chyba / neviditelné / „lze vylepšit“ / bez kategorie |
 | `nakupy-campaigns` | `--premise-id`, `--json`. Nákupní kampaně + modifikátory nabídek (web / zařízení / typ aukce; `offer` = v rozhraní „Vyhledávání“, `detail` = „Produkt - doporučené“) |
-| `nakupy-stats` | `--date-from`, `--date-to`, `--split "webType,deviceType,productType,conversionId"`, `--by-category`, `--granularity`, `--premise-id`, `--json` |
+| `nakupy-stats` | `--date-from`, `--date-to`, `--split "webType,deviceType,productType,conversionId"`, `--by-category`, `--granularity`, `--premise-id`, `--json`. Okno delší než 31 dní (limit API od Fénixu 1.49.0) rozdělí na úseky po 31 dnech a sečte je, poměry (CTR, CPC, PNO) přepočítá ze součtů |
 | `shop-items` | `--premise-id`, `--all`, `--limit`, `--unpaired`/`--paired`, `--item-id "A,B"`, `--product-detail` (pozice v aukci + `detailCpc` = naše CPC na kartě produktu po modifikátoru pro desktop, ne CPC potřebná k výhře), `--search-info`, `--json` |
 
 **Dvě konvence se tu liší od zbytku appky:**
