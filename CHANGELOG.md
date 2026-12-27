@@ -2,7 +2,7 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
-## [Nevydáno] — opravy statistik a limitů, nové přehledy a úpravy bez mazání
+## [1.14.0] — 2026-12-27 — jednotné statistiky, správa umístění, cílení a lookalike publik, `budget-check` a `change-check`
 
 Přispěli grunapavel-dev (#13, #15–#17, #19–#28, #30–#36) a bujnovskyf (#14).
 
