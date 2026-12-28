@@ -125,7 +125,7 @@ from sklik.commands.nakupy import (
     cmd_nakupy_campaigns,
     cmd_nakupy_item_stats,
     cmd_nakupy_stats,
-    cmd_shop_items,
+    cmd_shop_items, cmd_shop_items_cpc,
 )
 from sklik.commands.placements import (
     cmd_placement_create,
@@ -253,7 +253,7 @@ _GROUPS: list[tuple[str, tuple[str, ...]]] = [
 # token, so their config is checked against a different variable.
 _FENIX_COMMANDS = frozenset({
     "feed-status", "feed-diagnostics", "nakupy-campaigns",
-    "nakupy-stats", "shop-items", "nakupy-item-stats",
+    "nakupy-stats", "shop-items", "nakupy-item-stats", "shop-items-cpc",
     "fenix-me", "fenix-credit", "fenix-accounts",
     "fenix-campaigns", "fenix-groups", "fenix-ads", "fenix-negatives",
     "fenix-sitelinks-account", "fenix-sitelinks-account-set",
@@ -1379,6 +1379,19 @@ def main() -> None:
     p.add_argument("--json", **json_kwargs)
 
     p = subparsers.add_parser(
+        "shop-items-cpc",
+        help="Set max CPC of individual shop items via API (search / product page); preview unless --confirm [Fénix]")
+    p.add_argument("--premise-id", **premise_kwargs)
+    p.add_argument("--item-id", help="ITEM_ID(s) from the feed, comma-separated")
+    p.add_argument("--search-cpc", type=float, help="Max CPC in search results, CZK (MAX_CPC_SEARCH)")
+    p.add_argument("--product-cpc", type=float, help="Max CPC on the product page, CZK (MAX_CPC)")
+    p.add_argument("--items-json", help='Per item: [{"id":"A1","searchMaxCpc":5,"productMaxCpc":6}, …]')
+    p.add_argument("--dry-run", action="store_true",
+                   help="Local preview only (the endpoint has no server-side dry run)")
+    p.add_argument("--confirm", action="store_true", help="Required for the real write")
+    p.add_argument("--json", **json_kwargs)
+
+    p = subparsers.add_parser(
         "shop-items",
         help="Nákupy feed items: pairing, per-item CPC, auction position (Fénix)")
     p.add_argument("--premise-id", **premise_kwargs)
@@ -1775,6 +1788,7 @@ def main() -> None:
         "nakupy-campaigns": cmd_nakupy_campaigns,
         "nakupy-stats": cmd_nakupy_stats,
         "shop-items": cmd_shop_items,
+        "shop-items-cpc": cmd_shop_items_cpc,
         "nakupy-item-stats": cmd_nakupy_item_stats,
         "fenix-me": cmd_fenix_me,
         "fenix-credit": cmd_fenix_credit,

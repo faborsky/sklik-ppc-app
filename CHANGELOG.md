@@ -2,6 +2,10 @@
 
 Verze aplikace je v `sklik/__init__.py` (`__version__`, SemVer). Formát vychází z [Keep a Changelog](https://keepachangelog.com/). Datum je vydání dané verze.
 
+## [Nevydáno]
+
+- **NOVÉ: `shop-items-cpc`** nastaví max. CPC jednotlivým produktům ve vyhledávání (`--search-cpc`) a na kartě produktu (`--product-cpc`) přes `PATCH /nakupy/shop-items/`, bez úpravy feedu. Posílá po 50 kusech, nejdřív načte současné CPC a ukáže stav PŘED a PO, upozorní na CPC pod minimem a na produkty, které obchod nemá. Endpoint nemá dry run, takže bez `--confirm` jde jen o náhled. Obchod se zjistí jako u ostatních příkazů Nákupů (grunapavel-dev, #29).
+
 ## [1.14.0] — 2026-12-27 — jednotné statistiky, správa umístění, cílení a lookalike publik, `budget-check` a `change-check`
 
 Přispěli grunapavel-dev (#13, #15–#17, #19–#28, #30–#36) a bujnovskyf (#14).
